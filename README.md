@@ -1,5 +1,7 @@
 # BriefReady
 
+[Open the live BriefReady project](https://bhangaledhruv7-source.github.io/BriefReady/) · [Read the Round 2 project PDF](BriefReady_Round_2.pdf)
+
 BriefReady helps freelancers review one English-language web project request before quoting. Open `dist/index.html` directly in a browser, paste a request, and choose **Review request**. **Try café example** fills the input with the proposal’s demonstration case.
 
 ## Using the review
