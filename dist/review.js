@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const deliverable = /\b(?:page|pages|websites?|sites?|apps?|portals?|dashboards?|downloads?|pdfs?|search|ordering|checkout|bookings?|forms?|blogs?|galleries|gallery|newsletter|maps?|logos?|profiles?|catalog(?:ue)?s?|payments?|logins?|registration|filters?|reports?|uploads?|calendars?|integrations?|cart|menus?|shop|portfolio|screens?|subscriptions?|accounts?)\b/i;
-  const scopeVerb = /^(?:(?:we|i)\s+(?:(?:would|['’]d)\s+like|want|need)|(?:we['’]d|i['’]d)\s+like|(?:the\s+(?:site|app|website|product|page)\s+)?(?:must|shall|needs? to|should)|please|build|create|include|add|provide|implement|design|develop|allow|enable|integrate|support|display|show|use|make|deliver|set up)\b/i;
+  const scopeVerb = /^(?:(?:we|i)\s+(?:(?:would|['’]d)\s+like|want|need)|(?:we['’]d|i['’]d)\s+like|(?:the\s+(?:site|app|website|product|page)\s+)?(?:must|shall|needs? to|should)|please|need|want|build|create|include|add|provide|implement|design|develop|allow|enable|integrate|support|display|show|use|make|deliver|set up)\b/i;
   const vague = /\b(?:modern|simple|quickly|asap|soon|user[- ]friendly|clean|sleek|fast|professional|intuitive|beautiful|easy to use)\b/i;
   const hedge = /\b(?:maybe|perhaps|might|could|possibly|optional|potentially|unsure|if|unless|depending|either|or|consider(?:ing)?|undecided|tbd|not sure|would be nice|nice to have)\b/i;
   const negative = /\b(?:no|not|never|without|exclude|skip|omit|avoid|later|defer(?:red)?|phase (?:2|two)|future phase|don['’]t|won['’]t|can['’]t|cannot|isn['’]t)\b/i;
@@ -74,8 +74,24 @@
     return result;
   }
 
+  function reviewClause(span) {
+    const finding = classify(span);
+    // A broad website request can establish the project type while leaving its
+    // design, schedule and pages open. Keep each quote tied to the original.
+    const general = span.quote.match(/^(?:please\s+)?(?:build|create|design|(?:we|i)\s+(?:need|want))\s+(?:a|an)\s+(?:(modern|simple|clean|sleek|professional)\s+)?(website|site)(?:\s+(quickly|soon|asap))?[.!]?$/i);
+    if (!general) return [finding];
+    function phrase(value, field, status, label) {
+      const offset = span.quote.toLowerCase().lastIndexOf(value.toLowerCase());
+      const start = span.start + offset;
+      return {quote:value, start, end:start + value.length, field, status, label, items:[]};
+    }
+    const parts = [phrase(general[2], "detail", "Confirmed", "Project type")];
+    if (general[1]) parts.push(phrase(general[1], "style", "Unclear", "Design reference"));
+    if (general[3]) parts.push(phrase(general[3], "schedule", "Unclear", "Launch date"));
+    return parts;
+  }
   function review(source) {
-    const findings = clauses(source).map(classify);
+    const findings = clauses(source).flatMap(reviewClause);
     function missing(field) {
       findings.push({field, status: "Missing", label: fields[field][0], quote: "", items: []});
     }

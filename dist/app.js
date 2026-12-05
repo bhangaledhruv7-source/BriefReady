@@ -127,7 +127,7 @@ function runReview() {
   drawFindings();
   const confirmed = analysis.findings.filter(f => f.status === "Confirmed");
   const unresolved = analysis.findings.filter(f => f.status !== "Confirmed");
-  el("brief").value = ["Confirmed details", ...confirmed.map(f => f.quote), ...(confirmed.length ? [] : ["No confirmed details identified."]), "", "Open decisions", ...unresolved.map(unresolvedLine)].join("\n");
+  el("brief").value = ["Confirmed details", ...confirmed.map(f => f.label + " — " + f.quote), ...(confirmed.length ? [] : ["No confirmed details identified."]), "", "Open decisions", ...unresolved.map(unresolvedLine)].join("\n");
   el("checklist").value = analysis.items.map(item => "☐ " + item).join("\n");
   el("checklist").placeholder = "No launch deliverables confirmed yet.";
   drawQuestions();

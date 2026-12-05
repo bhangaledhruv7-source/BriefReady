@@ -21,6 +21,10 @@ test("requests, suggestions and exclusions produce distinct results", () => {
   }
 });
 test("unknown wording and conditions stay open", () => {
+  const generic = review("Build a modern website quickly.");
+  assert.equal(generic.findings.find(f => f.field === "style").quote, "modern");
+  assert.equal(generic.findings.find(f => f.field === "schedule").quote, "quickly");
+  assert.equal(generic.findings.find(f => f.field === "scope").status, "Missing");
   for (const text of ["Bananas float.", "If funding arrives, add a booking page.", "Do we need a blog?"]) {
     const result = review(text);
     assert.equal(result.findings[0].status,"Unclear");
