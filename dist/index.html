@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Review a client's project request, clarify open decisions, and copy an editable brief.">
+  <title>BriefReady · Request review</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="review.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="top"><div class="wrap mast"><a class="brand" href="#workspace"><span class="logo" aria-hidden="true">B</span>BriefReady</a><span class="private">Local workspace</span></div></header>
+  <main id="workspace" class="wrap">
+    <h1>Project brief review</h1>
+    <p class="intro">Turn a client’s request into a brief you can edit, clarify and share.</p>
+    <div class="panels">
+      <section class="panel input-panel" aria-labelledby="input-heading">
+        <div class="section-head"><h2 id="input-heading">Client request</h2><button id="sample" class="link">Try café example</button></div>
+        <label for="request">Paste the original message</label>
+        <textarea id="request" rows="10" placeholder="What did the client ask for?" maxlength="16000"></textarea>
+        <div class="actions"><button class="primary" id="review">Review request</button><span id="count">0 / 16,000</span></div>
+        <p class="note">Your text stays in this tab. Refreshing clears the draft.</p>
+        <div id="sourceBox" hidden><h3>Reviewed source</h3><p id="source" class="source"></p></div>
+      </section>
+      <section class="panel" aria-labelledby="review-heading">
+        <div class="section-head"><h2 id="review-heading" tabindex="-1">Findings</h2><span class="meta" id="total">Awaiting request</span></div>
+        <div id="findings">
+          <p class="empty">Review a request to see where each decision comes from.</p>
+          <dl class="legend"><dt>Confirmed</dt><dd>Explicit commitments and requirements.</dd><dt>Unclear</dt><dd>Wording that needs a client decision.</dd><dt>Missing</dt><dd>Details the client has yet to provide.</dd></dl>
+        </div>
+      </section>
+    </div>
+    <section class="panel output" id="output" hidden aria-labelledby="output-heading">
+      <div class="section-head"><h2 id="output-heading">Project brief</h2><button id="copyAll" class="primary">Copy full brief</button></div>
+      <div class="outputs"><div><label for="brief">Editable brief</label><textarea id="brief" rows="12"></textarea></div><div><label for="checklist">Deliverables checklist</label><textarea id="checklist" rows="12"></textarea></div></div>
+      <div class="section-head"><h3>Questions for the client</h3><button id="copyQs" class="link">Copy questions</button></div>
+      <p class="note">Edit a question before copying it. When the client answers, add their reply to that question.</p><div id="questions"></div>
+    </section>
+    <div id="notice" role="status" aria-live="polite"></div>
+  </main>
+</body>
+</html>
