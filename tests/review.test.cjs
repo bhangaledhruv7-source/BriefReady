@@ -53,3 +53,29 @@ test("missing decisions carry no invented quote", () => {
     assert.equal(f.start,undefined);
   }
 });
+test("coordinated requests retain shared uncertainty or exclusion", () => {
+  for (const s of ["Maybe add a blog and include a newsletter.", "Do not add a gallery and include a payment form."]) {
+    assert.deepEqual(review(s).items, []);
+  }
+  assert.deepEqual(review("Maybe add a blog, but include a gallery.").items, ["include a gallery"]);
+});
+test("modal may leaves a launch date open and calendar May remains valid", () => {
+  const schedule = s => review(s).findings.find(f => f.field === "schedule");
+  assert.equal(schedule("We may launch in June.").status, "Unclear");
+  assert.equal(schedule("Launch on 15 May.").status, "Confirmed");
+});
+test("content deadlines and downloadable deliverables retain their roles", () => {
+  const content = review("Content deadline is 6 July.");
+  assert.ok(content.findings.some(f => f.label === "Content deadline" && f.status === "Confirmed"));
+  assert.ok(content.findings.some(f => f.field === "schedule" && f.status === "Missing"));
+  const pdf = review("We need you to provide a PDF download.");
+  assert.equal(pdf.items.length, 1);
+  assert.ok(pdf.findings.some(f => f.field === "pdf" && f.status === "Missing"));
+});
+test("one clarifying question references both conflicting launch dates", () => {
+  const result = review("Launch on 8 March. Launch on 11 March.");
+  const q = result.questions.find(q => q.relatedIds);
+  assert.equal(q.relatedIds.length,2);
+  assert.match(q.text,/8 March.*11 March/);
+  assert.equal(result.questions.filter(q => result.findings[q.id - 1].field === "schedule").length,1);
+});

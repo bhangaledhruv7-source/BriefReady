@@ -18,6 +18,8 @@ Round 1 proposed compromise.js. The prototype uses handwritten rules alone so th
 
 ## Verification
 
+Twelve automated rule checks cover the café example and additional client wording. For example, “Maybe add a blog and include a newsletter” leaves both items open. “Launch on 8 March. Launch on 11 March.” produces one question quoting both dates. Approving the answer updates that decision and leaves other open questions available.
+
 Run `node --test tests/review.test.cjs` for the rule checks. With Playwright and Chromium installed, run `node tests/browser.cjs` for the end-to-end check. Set `BROWSER_PATH` to use a local Chromium-based browser, or `REVIEW_URL` to exercise a hosted deployment. Automated checks are distinct from the planned independent labelling and user trials.
 
 ## Three proposed Round 3 improvements

@@ -56,14 +56,16 @@ function unresolvedLine(f) {
 function approve(question, answer, include) {
   const reply = answer.value.trim();
   if (!reply) { answer.focus(); notify("Enter the client’s reply before approving it."); return; }
-  const f = analysis.findings.find(finding => finding.id === question.id);
+  const ids = question.relatedIds || [question.id];
+  const resolved = analysis.findings.filter(finding => ids.includes(finding.id));
   question.closed = true;
-  f.reply = reply;
-  const oldLine = unresolvedLine(f);
-  const decision = f.label + " — " + reply;
+  const decision = (question.relatedIds ? "Launch date" : resolved[0].label) + " — " + reply;
   const lines = el("brief").value.split("\n");
-  const position = lines.indexOf(oldLine);
-  if (position >= 0) lines.splice(position, 1);
+  for (const f of resolved) {
+    f.reply = reply;
+    const position = lines.indexOf(unresolvedLine(f));
+    if (position >= 0) lines.splice(position, 1);
+  }
   const openHeading = lines.indexOf("Open decisions");
   if (openHeading >= 0) lines.splice(openHeading, 0, "Client decision: " + decision, "");
   else lines.push("Client decision: " + decision);
@@ -123,6 +125,7 @@ function runReview() {
   analysis = BriefReady.review(raw);
   el("source").textContent = raw;
   el("output").hidden = false;
+  el("jumpBrief").hidden = false;
   el("sourceBox").hidden = false;
   drawFindings();
   const confirmed = analysis.findings.filter(f => f.status === "Confirmed");
