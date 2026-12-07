@@ -4,12 +4,13 @@
   const deliverable = /\b(?:page|pages|websites?|sites?|apps?|portals?|dashboards?|downloads?|pdfs?|search|ordering|checkout|bookings?|forms?|blogs?|galleries|gallery|directories|directory|newsletter|maps?|logos?|profiles?|catalog(?:ue)?s?|payments?|logins?|registration|filters?|reports?|uploads?|calendars?|integrations?|cart|menus?|shop|portfolio|screens?|subscriptions?|accounts?)\b/i;
   const scopeVerb = /^(?:please\s+)?(?:(?:we|i)\s+(?:would\s+like|want|need)|(?:we['’]d|i['’]d)\s+like|our team\s+(?:needs|wants|requires)|(?:the\s+(?:site|app|website|product|page)\s+)?(?:must|shall|needs? to|should)|need|want|build|create|include|add|provide|implement|design|develop|allow|enable|integrate|support|display|show|use|make|deliver|set up)\b/i;
   const vague = /\b(?:modern|simple|quickly|asap|soon|user[- ]friendly|clean|sleek|fast|professional|intuitive|beautiful|easy to use)\b/i;
+  const approvalCondition = /\b(?:subject to|pending|conditional on|contingent on)\s+(?:(?:client|team|budget|final|written|sponsor)\s+)*approval\b/i;
   const hedge = /\b(?:maybe|perhaps|might|could|possibly|optional|potentially|unsure|if|unless|depending|either|or|consider(?:ing)?|undecided|tbd|not sure|would be nice|nice to have)\b/i;
   const investigation = /^(?:please\s+)?(?:(?:(?:i|we)\s+(?:need|want)|our team\s+(?:needs|wants))\s+to\s+)?(?:explore|investigate|evaluate|look into|decide|discuss|check|confirm)\b/i;
   function tentative(text) {
-    return hedge.test(text) || /\bwhether\b/i.test(text) || investigation.test(text) || /\bmay\s+(?:(?:also|potentially|still|only)\s+)?(?:be|need|want|add|include|launch|go|require|use|supply|send|build|have|provide|publish|change|deliver)\b/i.test(text);
+    return approvalCondition.test(text) || hedge.test(text) || /\bwhether\b/i.test(text) || investigation.test(text) || /\bmay\s+(?:(?:also|potentially|still|only)\s+)?(?:be|need|want|add|include|launch|go|require|use|supply|send|build|have|provide|publish|change|deliver)\b/i.test(text);
   }
-  const negative = /\b(?:no|not|never|without|exclude|skip|omit|avoid|later|defer(?:red)?|phase (?:2|two)|future phase|don['’]t|won['’]t|can['’]t|cannot|isn['’]t)\b/i;
+  const negative = /\b(?:neither|no|not|never|without|exclude|skip|omit|avoid|later|defer(?:red)?|phase (?:2|two)|future phase|don['’]t|won['’]t|can['’]t|cannot|isn['’]t)\b/i;
   const assetAction = /\b(?:send|supply|provide|write|prepare|share|deliver|own|supplies|provides|sends|writes|prepares|shares|delivers|owns)\b/i;
   const asset = /\b(?:copy|text|photos?|images?|logo|content|pdf|assets?|files?|materials?)\b/i;
   const actor = /\b(?:we|i|client|team|designer|agency|you|owner|vendor|freelancer)\b/i;
@@ -56,7 +57,7 @@
           spans.push({quote: trimmed, start, end: start + trimmed.length});
         }
       }
-      if (!sentence.trimEnd().endsWith("?") && !/\b(?:if|unless|depending)\b/i.test(sentence)) {
+      if (!sentence.trimEnd().endsWith("?") && !approvalCondition.test(sentence) && !/\b(?:if|unless|depending)\b/i.test(sentence)) {
         const boundary = /(?:,\s*|\s+)(but|and)\s+(?=(?:add|include|build|create|use|launch|make|keep|leave|we|i|do not|don['’]t|maybe|exclude|defer|please)\b)|,\s*(?=(?:maybe|perhaps|do not|don['’]t|we will|we['’]ll)\b)/gi;
         for (const separator of sentence.matchAll(boundary)) {
           const left = sentence.slice(startIndex, separator.index);
@@ -112,9 +113,12 @@
     if (field === "schedule" && /\b(?:original(?:ly)?|previous(?:ly)?|former(?:ly)?|old|had planned|used to|was (?:planned|scheduled|expected)|no longer)\b/i.test(s)) {
       return {...result, label:"Launch date to reconfirm"};
     }
+    if (field === "scope" && /\bneither\b.+\bnor\b/i.test(s)) {
+      return {...result, label:"Scope restriction or deferral", status:"Confirmed"};
+    }
     const exclusion = /^(?:(?:please|but)\s+)*(?:do not|don['’]t|never|exclude|skip|omit|avoid|defer|leave|no(?!\s+(?:idea|decision|information|details)))\b/i;
     const keepForLater = /^(?:please\s+)?keep\s+.+\s+for\s+(?:later|phase (?:2|two)|a future phase)[.!]?$/i;
-    if (field === "scope" && negative.test(s) && (exclusion.test(s) || keepForLater.test(s))) {
+    if (field === "scope" && negative.test(s) && (exclusion.test(s.replace(/^actually[,\s]+/i, "")) || keepForLater.test(s))) {
       // Preserve the client's wording for exclusions without turning it into a launch task.
       return {...result, label: "Scope restriction or deferral", status: "Confirmed"};
     }
@@ -216,6 +220,27 @@
   }
   function review(source) {
     const {findings, hasQuotedHistory} = readFindings(source);
+    const requestedItems = new Map();
+    const itemName = text => text.toLowerCase().replace(/^(?:add|include|build|create)\s+/, "")
+      .replace(/^(?:a|an|the)\s+/, "").replace(/[.!]$/, "").trim();
+    for (const finding of findings) {
+      const withdrawal = finding.label === "Scope restriction or deferral" &&
+        /^(?:actually[,\s]+)?(?:please\s+)?(?:skip|omit|exclude|do not (?:add|include|build|create))\s+(.+)$/i.exec(finding.quote);
+      if (withdrawal) {
+        const name = itemName(withdrawal[1]);
+        for (const prior of requestedItems.get(name) || []) {
+          prior.items = prior.items.filter(item => itemName(item) !== name);
+          prior.label = "Earlier scope revised by client";
+          prior.status = "Unclear";
+        }
+        requestedItems.delete(name);
+      }
+      for (const item of finding.items) {
+        const name = itemName(item);
+        if (!requestedItems.has(name)) requestedItems.set(name, new Set());
+        requestedItems.get(name).add(finding);
+      }
+    }
     function missing(field) {
       findings.push({field, status: "Missing", label: fields[field][0], quote: "", items: []});
     }
