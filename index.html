@@ -17,11 +17,13 @@
     <div class="panels">
       <section class="panel input-panel" aria-labelledby="input-heading">
         <div class="section-head"><h2 id="input-heading">Client request</h2><button id="sample" class="link">Try café example</button></div>
-        <label for="request">Paste the original message</label>
-        <textarea id="request" rows="10" placeholder="What did the client ask for?" maxlength="16000"></textarea>
+        <label for="request">Paste one client request in English</label>
+        <textarea id="request" rows="10" placeholder="What did the client ask for?" aria-describedby="forwardHint count requestStatus"></textarea>
+        <p id="forwardHint" class="note" role="status"></p>
         <div class="actions"><button class="primary" id="review">Review request</button><span id="count">0 / 16,000</span></div>
+        <p id="requestStatus" class="note" role="status"></p>
         <p class="note">Your text stays in this tab. Refreshing clears the draft.</p>
-        <div id="sourceBox" hidden><h3>Reviewed source</h3><p id="source" class="source"></p></div>
+        <div id="sourceBox" hidden><h3>Reviewed source</h3><p id="quoteNote" class="note" hidden>Quoted email history stays visible here. The brief uses the unquoted message.</p><p id="source" class="source"></p><button id="returnFinding" class="link" hidden>Return to finding</button></div>
       </section>
       <section class="panel" aria-labelledby="review-heading">
         <div class="section-head"><h2 id="review-heading" tabindex="-1">Findings</h2><span class="meta" id="total">Awaiting request</span></div>
