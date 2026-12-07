@@ -219,3 +219,16 @@ test("asset delivery needs a stated supplier, action and material", () => {
     assert.deepEqual(result.items, []);
   }
 });
+
+test("excluded, conditional and withdrawn work stays off the launch checklist", () => {
+  for (const request of ["We need neither a blog nor a booking form.", "We want neither a shop nor a gallery."]) {
+    assert.deepEqual(review(request).items, []);
+  }
+  for (const request of ["Add a gallery, subject to approval.", "Build a blog and add a gallery pending client approval."]) {
+    assert.deepEqual(review(request).items, []);
+    assert.equal(review(request).findings[0].status, "Unclear");
+  }
+  assert.deepEqual(review("Add a menu page. Actually, skip the menu page.").items, []);
+  assert.deepEqual(review("Build a gallery and a blog. Omit the gallery.").items, ["a blog"]);
+  assert.deepEqual(review("Skip the gallery. Add a gallery.").items, ["Add a gallery"]);
+});
