@@ -13,6 +13,21 @@ test("an asset deadline does not establish launch", () => {
   assert.ok(findings.some(f => f.field === "content" && f.status === "Confirmed"));
   assert.ok(findings.some(f => f.field === "schedule" && f.status === "Missing"));
 });
+test("completed work is background and neither sets nor competes with launch", () => {
+  const history = ["The gallery was completed on 4 May.", "The website launched on 5 May.", "The previous launch was completed on 6 May."];
+  const source = [...history, "Build a new menu page.", "Launch on 20 May."].join(" ");
+  const result = review(source);
+  assert.deepEqual(result.items, ["Build a new menu page"]);
+  const completed = result.findings.filter(f => f.label === "Completed work");
+  assert.deepEqual(completed.map(f => source.slice(f.start, f.end)), history);
+  assert.ok(completed.every(f => f.status === "Confirmed" && f.field === "detail"));
+  assert.deepEqual(result.findings.filter(f => f.field === "schedule").map(f => f.quote), ["Launch on 20 May."]);
+  assert.ok(result.questions.every(q => !completed.some(f => f.id === q.id)));
+  assert.equal(review(history[1] + " Build a new menu page.").findings.find(f => f.field === "schedule").status, "Missing");
+  for (const unclear of ["The gallery was completed on 4 May?", "The old gallery might have been completed on 4 May."]) {
+    assert.ok(review(unclear).findings.every(f => f.label !== "Completed work"));
+  }
+});
 test("requests, suggestions and exclusions produce distinct results", () => {
   for (const [text, count, status] of [["Add ordering.",1,"Confirmed"],["Maybe add ordering.",0,"Unclear"],["Do not add ordering.",0,"Confirmed"]]) {
     const result = review(text);
@@ -37,6 +52,23 @@ test("source offsets survive repeated wording, newlines and Unicode", () => {
   for (const f of result.findings.filter(f => f.quote)) assert.equal(text.slice(f.start,f.end),f.quote);
   assert.equal(result.items.length,1);
 });
+test("a design qualifier leaves explicit scope and the revised date intact", () => {
+  const source = "Build a gallery with a modern design. Our old launch date was 10 May. Launch on 20 May.";
+  const result = review(source);
+  assert.deepEqual(result.items, ["Build a gallery"]);
+  assert.deepEqual(result.findings.filter(f => f.quote).map(f => [f.quote, f.status, f.label]), [
+    ["Build a gallery", "Confirmed", "Launch scope"],
+    ["with a modern design.", "Unclear", "Design reference"],
+    ["Our old launch date was 10 May.", "Confirmed", "Previous launch date"],
+    ["Launch on 20 May.", "Confirmed", "Launch date"]
+  ]);
+  for (const finding of result.findings.filter(f => f.quote)) {
+    assert.equal(source.slice(finding.start, finding.end), finding.quote);
+  }
+  for (const tentative of ["Maybe add a gallery", "Do not build a gallery", "If approved, build a gallery"]) {
+    assert.deepEqual(review(tentative + " with a modern design.").items, [], tentative);
+  }
+});
 test("separate conflicting launch dates remain unresolved", () => {
   const result = review("Launch on 12 March. Launch on 14 March.");
   assert.equal(result.findings.filter(f => f.field === "schedule" && f.status === "Unclear").length,2);
@@ -45,6 +77,17 @@ test("positive and deferred clauses remain distinct", () => {
   const result = review("Add menu search, but leave ordering for later.");
   assert.deepEqual(result.items, ["Add menu search"]);
   assert.ok(result.findings.some(f => f.label === "Scope restriction or deferral"));
+  for (const instruction of ["Keep online ordering for phase two.", "Please keep online ordering for later."]) {
+    const deferred = review("Build a menu page. " + instruction);
+    assert.deepEqual(deferred.items, ["Build a menu page"]);
+    const finding = deferred.findings.find(f => f.quote === instruction);
+    assert.equal(finding.label, "Scope restriction or deferral");
+    assert.equal(finding.status, "Confirmed");
+    assert.ok(deferred.questions.every(q => q.id !== finding.id));
+  }
+  const tentative = review("Build a menu page. Maybe keep online ordering for phase two.");
+  assert.deepEqual(tentative.items, ["Build a menu page"]);
+  assert.match(tentative.questions[0].text, /Maybe keep online ordering/);
 });
 test("missing decisions carry no invented quote", () => {
   const result = review("Build a booking page.");
@@ -78,4 +121,101 @@ test("one clarifying question references both conflicting launch dates", () => {
   assert.equal(q.relatedIds.length,2);
   assert.match(q.text,/8 March.*11 March/);
   assert.equal(result.questions.filter(q => result.findings[q.id - 1].field === "schedule").length,1);
+});
+test("asking whether a deliverable is needed cannot add it to the quote", () => {
+  const result = review("Please confirm whether we need a blog and include a newsletter.");
+  assert.deepEqual(result.items, []);
+  assert.equal(result.findings[0].status, "Unclear");
+  assert.deepEqual(review("Please include a newsletter.").items, ["include a newsletter"]);
+});
+test("superseded dates remain open until the client commits to a current date", () => {
+  for (const text of ["Our old launch date was 10 May.", "We had planned to launch in May."]) {
+    const finding = review(text).findings.find(f => f.field === "schedule");
+    assert.equal(finding.status, "Unclear");
+    assert.equal(finding.quote, text);
+  }
+  assert.equal(review("Launch on 10 May.").findings[0].status, "Confirmed");
+});
+test("a stated replacement date settles the schedule and preserves its history", () => {
+  const old = "Our old launch date was 10 May.";
+  const current = "Launch on 20 May.";
+  for (const text of [old + " " + current, current + " " + old]) {
+    const result = review(text);
+    const previous = result.findings.find(f => f.label === "Previous launch date");
+    assert.equal(text.slice(previous.start, previous.end), old);
+    assert.equal(result.findings.find(f => f.field === "schedule").quote, current);
+    assert.ok(!result.questions.some(q => result.findings[q.id - 1].field === "schedule"));
+  }
+  for (const request of ["Maybe launch on 20 May.", current + " Launch on 22 May."]) {
+    assert.ok(review(old + " " + request).questions.some(q => /launch date|go live/i.test(q.text)));
+  }
+});
+test("a stated budget retains its decimal value and stays separate from deliverables", () => {
+  const quote = "Our budget is capped at INR 85,000.50.";
+  const source = "Build a gallery. Add a booking form. Include a contact page. " + quote;
+  const {findings, items, questions} = review(source);
+  const budget = findings.find(f => f.field === "budget");
+  assert.equal(budget.status, "Confirmed");
+  assert.equal(budget.quote, quote);
+  assert.equal(source.slice(budget.start, budget.end), quote);
+  assert.deepEqual(items, ["Build a gallery", "Add a booking form", "Include a contact page"]);
+  assert.ok(!questions.some(q => q.id === budget.id));
+  for (const text of ["Budget: ₹1,25,000.", "The project budget is USD 2500.75."]) {
+    assert.equal(review(text).findings[0].status, "Confirmed");
+  }
+});
+test("conditional, historical and currency-free budgets remain decisions", () => {
+  for (const text of ["Our budget is USD 500 if funding arrives.", "Our budget was GBP 250.", "Budget: 5000.", "Budget: EUR 500?"]) {
+    const result = review(text);
+    assert.equal(result.findings[0].status, "Unclear");
+    assert.ok(result.questions.some(q => q.id === result.findings[0].id));
+  }
+  assert.equal(review("Build a budget dashboard.").items.length, 1);
+});
+test("polite exploration and explicit build instructions have different scope", () => {
+  for (const text of ["Please explore adding online payments.", "Please investigate adding a map and include a directory.", "Please review the gallery.", "Our team needs to decide on a signup form."]) {
+    const result = review(text);
+    assert.deepEqual(result.items, []);
+    assert.equal(result.findings[0].status, "Unclear");
+  }
+  assert.deepEqual(review("Please build an Explore page.").items, ["build an Explore page"]);
+  assert.equal(review("Our team needs a volunteer signup form.").items.length, 1);
+});
+test("required list items cite their own wording and optional items stay open", () => {
+  const source = "Please build:\r\n  • A services page\r\n  2. A quote request form\r\nOptional:\r\n- Add a gallery and include a blog.\r\nAdd a map.";
+  const {items, findings} = review(source);
+  assert.deepEqual(items, ["A services page", "A quote request form", "Add a map"]);
+  for (const f of findings.filter(f => f.quote)) assert.equal(source.slice(f.start, f.end), f.quote);
+  assert.equal(findings.find(f => f.quote === "A quote request form").status, "Confirmed");
+  assert.ok(findings.filter(f => /gallery|blog/.test(f.quote)).every(f => f.status === "Unclear"));
+});
+test("nominal list scope ends at a new paragraph and respects exclusions and qualifiers", () => {
+  const source = "Required features:\n- A booking form\n- Maybe add a newsletter\n- Do not add a shop\n- Remove the gallery\n- Optional:\n  - Add a blog\n\n- A checkout page";
+  assert.deepEqual(review(source).items, ["A booking form"]);
+  assert.deepEqual(review("Required:\n- A landing page\n\n- A checkout page").items, ["A landing page"]);
+});
+test("launch scope can name two deliverables without setting a launch date", () => {
+  const text = "For launch we need a venue map and a speaker directory. We might add ticket sales later.";
+  const result = review(text);
+  assert.deepEqual(result.items, ["a venue map", "a speaker directory"]);
+  const scope = result.findings.find(f => f.status === "Confirmed");
+  assert.equal(text.slice(scope.start, scope.end), "For launch we need a venue map and a speaker directory.");
+  assert.ok(result.findings.some(f => f.field === "schedule" && f.status === "Missing"));
+  assert.deepEqual(review("For launch, we might need a venue map and a speaker directory.").items, []);
+  assert.deepEqual(review("At launch, please include a gallery and a booking form.").items, ["include a gallery", "a booking form"]);
+  assert.deepEqual(review("Create a page about a hotel and a gallery.").items, ["Create a page about a hotel and a gallery"]);
+});
+test("asset delivery needs a stated supplier, action and material", () => {
+  for (const source of ["I can send the photos.", "We will ask the venue to supply the images.", "Can you provide the PDF", "We will send a note asking who owns the photos.", "We own the photos."]) {
+    const result = review(source);
+    const finding = result.findings[0];
+    assert.equal(finding.status, "Unclear", source);
+    assert.equal(source.slice(finding.start, finding.end), source);
+    assert.ok(result.questions.some(q => q.id === finding.id));
+  }
+  for (const source of ["The client will supply the images.", "I'll send you the menu text by Friday.", "Our team prepares the product photos.", "We will share the downloadable PDF."]) {
+    const result = review(source);
+    assert.equal(result.findings[0].status, "Confirmed", source);
+    assert.deepEqual(result.items, []);
+  }
 });
