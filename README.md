@@ -2,13 +2,13 @@
 
 [Open the live BriefReady project](https://bhangaledhruv7-source.github.io/BriefReady/) · [Read the Round 2 project PDF](BriefReady_Round_2.pdf)
 
-The live link serves the 6 December release. To try the local review candidate described in the PDF, open `dist/index.html` from this checkout.
+The live demo serves the tested Round 2 release. To run the same app offline, open `dist/index.html` from this checkout.
 
 BriefReady helps freelancers review one English-language web project request before quoting. Open `dist/index.html` directly in a browser, paste a request, and choose **Review request**. **Try café example** fills the input with the proposal’s demonstration case.
 
 To review a downloaded source ZIP offline, extract the whole archive and open `dist/index.html` from the extracted folder. The stylesheet and both scripts load from that folder. No install or local server is needed to use the product.
 
-The review limit is 16,000 characters. The local candidate keeps a longer paste editable so you can choose what to trim. An existing draft stays available to copy while you shorten the next request.
+The review limit is 16,000 characters. The Round 2 release keeps a longer paste editable so you can choose what to trim. An existing draft stays available to copy while you shorten the next request.
 
 ## Using the review
 
@@ -20,9 +20,9 @@ Edit the brief, checklist or questions directly. Copy the full brief or up to th
 
 The shortlist gives different open decisions a turn before showing a second question about the same topic. When you approve a reply, the next question on that topic can move into the shortlist.
 
-For a plain-text email reply with an English “On … wrote:” header, the local candidate keeps subsequent lines beginning with `>` visible in the original message and leaves them out of the brief. It still reviews unquoted inline replies. For other thread formats, paste the current request on its own.
+For a plain-text email reply with an English “On … wrote:” header, the Round 2 release keeps subsequent lines beginning with `>` visible in the original message and leaves them out of the brief. It still reviews unquoted inline replies. For other thread formats, paste the current request on its own.
 
-If the browser blocks automatic copying, the local candidate selects the requested text beside the copy button. Use the browser’s Copy command or press Ctrl+C or Command+C.
+If the browser blocks automatic copying, the Round 2 release selects the requested text beside the copy button. Use the browser’s Copy command or press Ctrl+C or Command+C.
 
 If you change the pasted message, the copy buttons identify the previous review. You can still copy your edited draft. Choose **Review request** and confirm to replace it with a review of the changed message.
 
@@ -38,9 +38,11 @@ The proposal also placed manual finding creation in the first build. Round 2 let
 
 ## Verification
 
+The 8 December release passed 25 rule tests. Explicit exclusions, approval conditions and withdrawals that repeat the feature name stay off the checklist in the tested cases. A pronoun-only correction such as “Actually, skip it” can still leave an earlier feature in scope.
+
 “I can send the photos” leaves content delivery open and generates a supplier question. “The client will supply the images” records a commitment and links it to the client's wording.
 
-In the local review candidate, “For launch we need a venue map and a speaker directory” produces two checklist items. Both trace to the client's wording, and the launch date stays open.
+In the Round 2 release, “For launch we need a venue map and a speaker directory” produces two checklist items. Both trace to the client's wording, and the launch date stays open.
 
 Run `node tests/coverage-audit.cjs` to see missed and excluded checklist phrases for six synthetic development requests. The audit counts phrase matches and prints each checklist for inspection. Independent accuracy and user outcomes require separate evaluation.
 
