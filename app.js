@@ -2,12 +2,14 @@
 const el = id => document.getElementById(id);
 const requestLimit = 16000;
 const sample = "We need a café menu page with a PDF download. Use our existing logo. I’ll send the menu text by 10 January. Maybe add online ordering. Make it modern and launch ASAP.";
+const judgeSample = "Build a website. Visitors should be able to browse the stall map. If sponsors approve, add a booking form. Otherwise use an email link. Launch on 8 March.";
 let snapshot = "";
 let analysis;
 let timer;
 let selection;
 let correction;
 let latestReply;
+let demoDateRestored = false;
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -61,6 +63,7 @@ function drawFindings() {
         }
         if (f.field === "schedule" && f.status === "Confirmed" && !f.reply) {
           const change = element("button", "Record a launch date change", "link finding-action");
+          change.id = "change-date-" + f.id;
           change.onclick = () => {
             let q = analysis.questions.find(question => question.id === f.id);
             if (!q) {
@@ -172,6 +175,7 @@ function saveCorrection(event) {
   drawFindings();
   drawQuestions();
   showSource(updated);
+  updateWalkthrough();
   notify("Finding saved and draft updated.");
 }
 function drawConditions(focusDecision) {
@@ -197,6 +201,7 @@ function drawConditions(focusDecision) {
         el("checklist").value = addChecklist(el("checklist").value, "☐ " + option);
         drawConditions(decision);
         drawFindings();
+        updateWalkthrough();
         notify("Selected option added to launch scope.");
       };
       group.append(button);
@@ -265,6 +270,7 @@ function approve(question, answer, include) {
   drawQuestions();
   const nextAction = el("copyQs").disabled ? el("copyAll") : el("copyQs");
   nextAction.focus();
+  updateWalkthrough();
   notify("Reply approved and added to the brief.");
 }
 function undoReply() {
@@ -282,6 +288,7 @@ function undoReply() {
     delete finding.linkedQuestion;
   }
   const id = latestReply.question.id;
+  if (latestReply.question.dateChange) demoDateRestored = true;
   latestReply = undefined;
   el("replyHistory").hidden = true;
   drawFindings();
@@ -291,6 +298,7 @@ function undoReply() {
     answer.closest("details").open = true;
     answer.focus();
   } else el("copyQs").focus();
+  updateWalkthrough();
   notify("Approval undone. The reply is back in draft.");
 }
 function drawQuestions() {
@@ -356,6 +364,7 @@ function runReview() {
   if (analysis && !window.confirm("Replace the current review, including edits and replies, with a new draft?")) return;
   snapshot = raw;
   selection = correction = latestReply = undefined;
+  demoDateRestored = false;
   el("sourceCorrection").hidden = true;
   el("replyHistory").hidden = true;
   analysis = BriefReady.review(raw);
@@ -374,7 +383,8 @@ function runReview() {
   el("checklist").placeholder = "No launch deliverables confirmed yet.";
   drawQuestions();
   drawConditions();
-  el("review-heading").focus();
+  updateWalkthrough();
+  (raw === judgeSample ? el("walkthroughHeading") : el("review-heading")).focus();
   notify("Review ready. You can now edit and copy the brief.");
 }
 async function copy(text, button) {
@@ -452,7 +462,7 @@ function loadSample(text, name) {
   el("review").focus();
 }
 el("sample").onclick = () => loadSample(sample, "café");
-el("round3Sample").onclick = () => loadSample("Build a website. Visitors should be able to browse the stall map. If sponsors approve, add a booking form. Otherwise use an email link. Launch on 8 March.", "final round");
+el("round3Sample").onclick = () => loadSample(judgeSample, "final round");
 el("review").onclick = runReview;
 el("copyQs").onclick = event => copy(questionText(), event.currentTarget);
 el("copyAll").onclick = event => {
@@ -479,3 +489,26 @@ el("correctSelection").onclick = () => {
 el("cancelCorrection").onclick = () => { el("sourceCorrection").hidden = true; el("correctSelection").focus(); };
 el("sourceCorrection").onsubmit = saveCorrection;
 el("undoReply").onclick = undoReply;
+
+function updateWalkthrough() {
+  el("judgeWalkthrough").hidden = snapshot !== judgeSample;
+  if (snapshot !== judgeSample) return;
+  el("guideSourceResult").textContent = analysis.findings.some(f => f.items.includes("browse the stall map"))
+    ? "The selected phrase is in the launch checklist." : "";
+  const choice = analysis.conditional[0]?.chosen;
+  el("guideConditionResult").textContent = choice ? "Launch option selected: " + choice : "";
+  const changeApproved = latestReply?.question.dateChange;
+  el("guideReply").textContent = changeApproved ? "Go to undo" : "Preview a date change";
+  el("guideReplyResult").textContent = changeApproved ? "Date change approved. Undo to restore 8 March."
+    : demoDateRestored ? "Original date restored." : "";
+}
+el("guideSource").onclick = () => el("source").focus();
+el("guideReply").onclick = () => {
+  if (latestReply?.question.dateChange) {
+    el("undoReply").focus();
+    return;
+  }
+  const date = analysis.findings.find(f => f.field === "schedule" && f.status === "Confirmed" && !f.reply);
+  if (date) el("change-date-" + date.id).click();
+  else notify("The launch date finding has changed. Load the final-round example in a fresh tab to repeat the walkthrough.");
+};

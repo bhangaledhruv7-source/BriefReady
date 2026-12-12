@@ -96,3 +96,11 @@ input[type="checkbox"] { accent-color: var(--leaf); }
 #cancelCorrection { margin-inline-start: 12px; }
 #conditions fieldset { border: 1px solid var(--rule); min-inline-size: 0; margin: 12px 0; padding: 12px; overflow-wrap: anywhere; }
 #conditions button { margin: 4px 8px 4px 0; text-align: start; }
+
+.judge-walkthrough { margin-block: 0 28px; padding-block: 16px; border-block: 1px solid var(--rule); }
+.judge-walkthrough h2 { font-size: 1.65rem; }
+.judge-steps { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 20px; margin: 12px 0 0; padding-inline-start: 24px; }
+.judge-steps li { padding-inline-start: 4px; }
+.judge-steps p { margin: 4px 0; }
+.judge-steps .note:not(:empty) { color: var(--leaf); font-weight: 600; }
+@media (max-width: 760px) { .judge-steps { grid-template-columns: 1fr; gap: 12px; } }

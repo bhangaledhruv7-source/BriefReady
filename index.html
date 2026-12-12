@@ -14,6 +14,14 @@
   <main id="workspace" class="wrap">
     <div class="title-band"><h1>Project brief review</h1>
     <p class="intro">Turn a client’s request into a brief you can edit, clarify and share.</p></div>
+    <section id="judgeWalkthrough" class="judge-walkthrough" aria-labelledby="walkthroughHeading" hidden>
+      <h2 id="walkthroughHeading" tabindex="-1">Try the three improvements</h2>
+      <ol class="judge-steps">
+        <li><button id="guideSource" class="link">Correct the source</button><p>Select “browse the stall map”, choose Use selected text, and save it as a confirmed deliverable.</p><p id="guideSourceResult" class="note" role="status"></p></li>
+        <li><a class="link" href="#conditionalHeading">Resolve the condition</a><p>Choose the email link. Check that the booking form stays out of the checklist.</p><p id="guideConditionResult" class="note" role="status"></p></li>
+        <li><button id="guideReply" class="link">Preview a date change</button><p>Enter “Launch on 11 March.” Check the preview, approve it, then undo to restore 8 March.</p><p id="guideReplyResult" class="note" role="status"></p></li>
+      </ol>
+    </section>
     <div class="panels">
       <section class="panel input-panel" aria-labelledby="input-heading">
         <div class="section-head"><h2 id="input-heading">Client request</h2><div class="sample-actions"><button id="sample" class="link">Try café example</button><button id="round3Sample" class="link">Try final-round example</button></div></div>
@@ -23,7 +31,7 @@
         <div class="actions"><button class="primary" id="review">Review request</button><span id="count">0 / 16,000</span></div>
         <p id="requestStatus" class="note" role="status"></p>
         <p class="note">Your text stays in this tab. Refreshing clears the draft.</p>
-        <div id="sourceBox" hidden><h3>Reviewed source</h3><p id="quoteNote" class="note" hidden>Quoted email history stays visible here. The brief uses the unquoted message.</p><p class="note">Select words in the reviewed request to correct or add a finding.</p><button id="correctSelection" class="link">Use selected text</button><p id="source" class="source"></p><button id="returnFinding" class="link" hidden>Return to finding</button>
+        <div id="sourceBox" hidden><h3>Reviewed source</h3><p id="quoteNote" class="note" hidden>Quoted email history stays visible here. The brief uses the unquoted message.</p><p class="note">Select words in the reviewed request to correct or add a finding.</p><button id="correctSelection" class="link">Use selected text</button><p id="source" class="source" tabindex="-1"></p><button id="returnFinding" class="link" hidden>Return to finding</button>
           <form id="sourceCorrection" hidden>
             <blockquote id="correctionQuote"></blockquote>
             <label for="correctionType">Classify the selected text</label>
