@@ -34,7 +34,7 @@ Round 1 proposed compromise.js. The prototype uses handwritten rules alone so th
 
 The three named Round 1 demonstrations work in the candidate. **Trace a decision** highlights the café’s menu-text deadline. **Protect the checklist** adds “Add ordering” and keeps the tentative and excluded variants off the checklist. **Close one question** records the client’s phase-two reply while keeping the launch date open and the freelancer’s unrelated edits intact.
 
-The proposal also placed manual finding creation in the first build. Round 2 lets the freelancer edit the brief, checklist and questions. Selecting a missed phrase and changing its finding is deferred to Round 3. The six synthetic requests cover development regressions. The proposed independent 12-request evaluation and four-person usability trial remain pending.
+The proposal also placed manual finding creation in the first build. Round 2 lets the freelancer edit the brief, checklist and questions. Round 3 added the ability to select a missed phrase or reclassify a finding. The six synthetic requests cover development regressions. The proposed independent 12-request evaluation and four-person usability trial remain pending.
 
 ## Verification
 
@@ -54,13 +54,21 @@ Run `node --test tests/review.test.cjs` for the rule checks. With Playwright and
 
 For a local file, the browser check disables networking before opening the page and checks for HTTP or HTTPS requests throughout the workflow. The candidate passed from a fresh extraction of its Git source archive, including source highlighting, client approval, editing and copying.
 
-## Three proposed Round 3 improvements
+## Round 3 judge walkthrough
 
-| Proposed improvement | What the Round 2 candidate does today | How a judge could verify the Round 3 addition |
-| --- | --- | --- |
-| Correct a finding at its source | “Visitors should be able to browse the stall map” appears under Unclear. A freelancer can highlight the quote and edit the draft manually. | Select “browse the stall map” in the original request and mark it as a confirmed deliverable. Check that the brief and checklist update and the finding points back to those exact words. |
-| Resolve conditional scope | “If sponsors approve, add a booking form. Otherwise use an email link.” leaves both clauses open and the checklist empty. | Inspect the two alternatives as one decision. Choose the email link and verify that it is the only option added to the launch checklist. |
-| Preview and undo a client reply | Approving a reply updates the brief immediately. A checkbox lets the freelancer include it in the checklist. | With 8 March already confirmed, enter a reply proposing 11 March. See the date conflict and proposed edits before approval. Approve, then undo and verify that 8 March returns and an unrelated manual edit survives. |
+On the [live project](https://bhangaledhruv7-source.github.io/BriefReady/), click **Try final-round example** and **Review request**. The workspace needs no account. Start with a fresh tab to repeat the example.
+
+1. **Correct a finding at its source.** In Reviewed source, select “browse the stall map”, then choose **Use selected text**, **Confirmed launch deliverable**, and **Save finding**. The exact phrase is highlighted and enters the editable brief and checklist. **Correct finding** also lets you reclassify an existing finding by keyboard.
+2. **Resolve conditional scope.** Open **Resolve conditional scope** and select **Otherwise: use an email link**. Both branches belong to one decision, and only the email option enters the checklist.
+3. **Preview and undo a client reply.** Type a separate note in the editable brief. On the confirmed launch date finding choose **Record a launch date change**, enter “Launch on 11 March.”, and inspect the preview. It flags the conflict with 8 March. Approve and then choose **Undo last reply**. The original date and unrelated note remain, and the reply returns to draft.
+
+The rules also catch the Round 2 example “Build a gallery. Actually, skip it.” when an immediate correction has one clear preceding launch item.
+
+### Round 3 verification and limits
+
+The rule tests exercise conditional grouping and single-item withdrawals alongside the Round 2 coverage. The Edge suite exercises all three walkthroughs together and verifies the generated brief, original source offsets, shortlist, clipboard, and phone-width navigation. Tests use synthetic input.
+
+Conditional grouping supports adjacent English “If …, [action]. Otherwise [action]” clauses. More complex dependencies need manual review. Undo covers the latest approved reply in the current tab. If the same generated text was edited, the app asks the reviewer to restore it before undoing. Refreshing clears the workspace. Independent usability and accuracy studies are still pending.
 
 ## Attribution
 
@@ -69,3 +77,5 @@ Team fumblers brought its Round 1 plan and café scenario into the build. Its pl
 GitHub hosts the public source, and GitHub Pages serves the site. The review runs entirely in the browser. Node.js runs the rule tests. Playwright controls Microsoft Edge for workflow checks. ReportLab generated the PDF, pypdf assembled the updated pages, and Poppler rendered them for visual inspection.
 
 The repository history starts with commit `7a8a466`, recorded on 6 December 2026 at 1:20 AM IST. The team’s Round 1 roles are listed on PDF page 3. Each member’s actual Round 2 contribution and any first-hand user feedback still need team confirmation.
+
+For Round 3, Codex implemented and tested the changes and drafted the final report. Team members should confirm their individual contributions in their own words.
