@@ -56,7 +56,7 @@ For a local file, the browser check disables networking before opening the page 
 
 ## Round 3 judge walkthrough
 
-On the [live project](https://bhangaledhruv7-source.github.io/BriefReady/), click **Try final-round example** and **Review request**. The workspace needs no account. Start with a fresh tab to repeat the example.
+On the [live project](https://bhangaledhruv7-source.github.io/BriefReady/), click **Try final-round example** and **Review request**. The walkthrough links to each action and shows the result as you go. The workspace needs no account. Start with a fresh tab to repeat the example.
 
 1. **Correct a finding at its source.** In Reviewed source, select “browse the stall map”, then choose **Use selected text**, **Confirmed launch deliverable**, and **Save finding**. The exact phrase is highlighted and enters the editable brief and checklist. **Correct finding** also lets you reclassify an existing finding by keyboard.
 2. **Resolve conditional scope.** Open **Resolve conditional scope** and select **Otherwise: use an email link**. Both branches belong to one decision, and only the email option enters the checklist.
