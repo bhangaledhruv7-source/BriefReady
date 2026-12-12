@@ -444,9 +444,15 @@ async function check() {
     await page.getByRole("button", {name:"Try final-round example"}).click();
     await page.locator("#review").click();
     assert.equal(await page.locator("#checklist").inputValue(), "");
+    assert.ok(await page.getByRole("heading", {name:"Try the three improvements"}).isVisible());
+    await page.getByRole("link", {name:"Resolve the condition"}).click();
+    assert.equal(await page.evaluate(() => document.activeElement.id), "conditionalHeading");
     assert.equal(await page.locator("#conditions fieldset").count(), 1);
     await page.getByRole("button", {name:"Otherwise: use an email link"}).click();
     assert.equal(await page.locator("#checklist").inputValue(), "☐ use an email link");
+    assert.match(await page.locator("#guideConditionResult").textContent(), /use an email link/);
+    await page.getByRole("button", {name:"Correct the source"}).click();
+    assert.equal(await page.evaluate(() => document.activeElement.id), "source");
     const selectedPhrase = "browse the stall map";
     await page.locator("#source").evaluate((source, phrase) => {
       const range = document.createRange();
@@ -463,9 +469,10 @@ async function check() {
     await page.getByRole("button", {name:"Save finding"}).click();
     assert.equal(await page.locator("#source mark").textContent(), selectedPhrase);
     assert.equal(await page.locator("#checklist").inputValue(), "☐ use an email link\n☐ browse the stall map");
+    assert.match(await page.locator("#guideSourceResult").textContent(), /launch checklist/);
     const manualBrief = "\nAccessibility review agreed separately.";
     await brief.fill((await brief.inputValue()) + manualBrief);
-    await page.getByRole("button", {name:"Record a launch date change"}).click();
+    await page.getByRole("button", {name:"Preview a date change"}).click();
     const dateAnswer = page.locator("details[open]").getByLabel("Client’s reply");
     await dateAnswer.fill("Launch on 11 March.");
     assert.match(await page.locator(".reply-preview:visible").textContent(), /Launch date conflict: 8 March → 11 March/);
@@ -474,11 +481,14 @@ async function check() {
     assert.match(await brief.inputValue(), /Client decision: Launch date — Launch on 11 March/);
     assert.doesNotMatch(await brief.inputValue(), /Launch on 8 March/);
     await brief.fill((await brief.inputValue()) + "\nKeep the separate migration estimate.");
+    await page.getByRole("button", {name:"Go to undo"}).click();
+    assert.equal(await page.evaluate(() => document.activeElement.id), "undoReply");
     await page.getByRole("button", {name:"Undo last reply"}).click();
     assert.match(await brief.inputValue(), /Launch on 8 March/);
     assert.doesNotMatch(await brief.inputValue(), /Launch on 11 March/);
     assert.ok((await brief.inputValue()).endsWith(manualBrief + "\nKeep the separate migration estimate."));
     assert.equal(await dateAnswer.inputValue(), "Launch on 11 March.");
+    assert.equal(await page.locator("#guideReplyResult").textContent(), "Original date restored.");
     console.log("Passed all three final-round judge workflows.");
     assert.deepEqual(errors, []);
     if (localFile) {

@@ -253,3 +253,12 @@ test("an immediate singular withdrawal removes the preceding item only", () => {
   assert.deepEqual(review("Build a gallery and a blog. Actually, skip it.").items, ["Build a gallery", "a blog"]);
   assert.deepEqual(review("Build a gallery. Thanks. Actually, skip it.").items, ["Build a gallery"]);
 });
+
+test("approval gates and informal exclusions do not become launch commitments", () => {
+  assert.deepEqual(review("We need a website, but the booking form is still up in the air.").items, []);
+  assert.deepEqual(review("Build a gallery after the client signs off.").items, []);
+  assert.deepEqual(review("Add a booking form once funding is secured.").items, []);
+  assert.deepEqual(review("Add a blog. Scratch the blog.").items, []);
+  assert.deepEqual(review("Build a gallery by 8 March. Add a booking form after the gallery opens.").items,
+    ["Build a gallery by 8 March", "Add a booking form after the gallery opens"]);
+});
