@@ -16,17 +16,25 @@
     <p class="intro">Turn a client’s request into a brief you can edit, clarify and share.</p></div>
     <div class="panels">
       <section class="panel input-panel" aria-labelledby="input-heading">
-        <div class="section-head"><h2 id="input-heading">Client request</h2><button id="sample" class="link">Try café example</button></div>
+        <div class="section-head"><h2 id="input-heading">Client request</h2><div class="sample-actions"><button id="sample" class="link">Try café example</button><button id="round3Sample" class="link">Try final-round example</button></div></div>
         <label for="request">Paste one client request in English</label>
         <textarea id="request" rows="7" placeholder="What did the client ask for?" aria-describedby="forwardHint count requestStatus"></textarea>
         <p id="forwardHint" class="note" role="status"></p>
         <div class="actions"><button class="primary" id="review">Review request</button><span id="count">0 / 16,000</span></div>
         <p id="requestStatus" class="note" role="status"></p>
         <p class="note">Your text stays in this tab. Refreshing clears the draft.</p>
-        <div id="sourceBox" hidden><h3>Reviewed source</h3><p id="quoteNote" class="note" hidden>Quoted email history stays visible here. The brief uses the unquoted message.</p><p id="source" class="source"></p><button id="returnFinding" class="link" hidden>Return to finding</button></div>
+        <div id="sourceBox" hidden><h3>Reviewed source</h3><p id="quoteNote" class="note" hidden>Quoted email history stays visible here. The brief uses the unquoted message.</p><p class="note">Select words in the reviewed request to correct or add a finding.</p><button id="correctSelection" class="link">Use selected text</button><p id="source" class="source"></p><button id="returnFinding" class="link" hidden>Return to finding</button>
+          <form id="sourceCorrection" hidden>
+            <blockquote id="correctionQuote"></blockquote>
+            <label for="correctionType">Classify the selected text</label>
+            <select id="correctionType"><option value="deliverable">Confirmed launch deliverable</option><option value="detail">Confirmed detail</option><option value="unclear">Needs clarification</option></select>
+            <button class="secondary">Save finding</button>
+            <button type="button" class="link" id="cancelCorrection">Cancel</button>
+          </form></div>
       </section>
       <section class="panel findings-panel" aria-labelledby="review-heading">
         <div class="section-head"><h2 id="review-heading" tabindex="-1">Findings</h2><span class="meta" id="total">Awaiting request</span></div>
+        <a id="jumpConditions" class="link finding-action" href="#conditionalHeading" hidden>Resolve conditional scope</a>
         <a id="jumpBrief" class="link" href="#brief" hidden>Edit brief and checklist</a>
         <div id="findings">
           <p class="empty">Review a request to see where each decision comes from.</p>
@@ -37,8 +45,16 @@
     <section class="panel output" id="output" hidden aria-labelledby="output-heading">
       <div class="section-head"><h2 id="output-heading">Project brief</h2><button id="copyAll" class="primary">Copy full brief</button></div>
       <div class="outputs"><div><label for="brief">Editable brief</label><textarea id="brief" rows="12"></textarea></div><div><label for="checklist">Deliverables checklist</label><textarea id="checklist" rows="12"></textarea></div></div>
+      <section id="conditionalScope" hidden aria-labelledby="conditionalHeading">
+        <h3 id="conditionalHeading" tabindex="-1">Conditional scope decisions</h3>
+        <div id="conditions"></div>
+      </section>
       <div class="section-head"><h3>Questions for the client</h3><button id="copyQs" class="link">Copy questions</button></div>
       <p class="note">Edit a question before copying it. When the client answers, add their reply to that question.</p><div id="questions"></div>
+      <div id="replyHistory" hidden>
+        <p id="lastReply" class="note"></p>
+        <button id="undoReply" class="secondary">Undo last reply</button>
+      </div>
     </section>
     <div id="notice" role="status" aria-live="polite"></div>
   </main>

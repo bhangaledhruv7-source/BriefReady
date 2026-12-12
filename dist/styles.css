@@ -86,3 +86,13 @@ input[type="checkbox"] { accent-color: var(--leaf); }
   .mast { min-height: 56px; }
   .panels { gap: 28px; }
 }
+
+.sample-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.finding-action { margin-inline-start: 12px; }
+#sourceCorrection, .reply-preview, #replyHistory, #conditionalScope { margin-block: 16px 24px; }
+#sourceCorrection, .reply-preview { padding: 12px 16px; border: 1px solid var(--rule); background: var(--sheet); }
+#correctionQuote { margin: 0 0 12px; overflow-wrap: anywhere; }
+#sourceCorrection select { display: block; width: 100%; margin-bottom: 12px; padding: 8px; font: inherit; color: var(--ink); background: var(--sheet); }
+#cancelCorrection { margin-inline-start: 12px; }
+#conditions fieldset { border: 1px solid var(--rule); min-inline-size: 0; margin: 12px 0; padding: 12px; overflow-wrap: anywhere; }
+#conditions button { margin: 4px 8px 4px 0; text-align: start; }
