@@ -1,6 +1,6 @@
 # BriefReady
 
-[Open the live BriefReady project](https://bhangaledhruv7-source.github.io/BriefReady/) · [Read the Round 2 project PDF](BriefReady_Round_2.pdf)
+[Open the live BriefReady project](https://bhangaledhruv7-source.github.io/BriefReady/) · [Read the final Round 3 report](BriefReady_Round_3.pdf) · [Read the Round 2 project PDF](BriefReady_Round_2.pdf)
 
 The live demo serves the tested Round 2 release. To run the same app offline, open `dist/index.html` from this checkout.
 
