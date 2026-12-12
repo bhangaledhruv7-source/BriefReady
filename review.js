@@ -220,14 +220,41 @@
   }
   function review(source) {
     const {findings, hasQuotedHistory} = readFindings(source);
+    const conditional = [];
+    for (let i = 0; i + 1 < findings.length; i++) {
+      const first = findings[i];
+      const second = findings[i + 1];
+      const branch = /^if\s+([^,]+),\s*(.+)$/i.exec(first.quote);
+      const fallback = /^otherwise[,\s]+(.+)$/i.exec(second.quote);
+      if (!branch || !fallback || !/^[;\s]*$/.test(source.slice(first.end, second.start))) continue;
+      const options = [branch[2], fallback[1]].map(text => text.replace(/[.!]$/, "").trim());
+      if (!options.every(text => /^(?:add|include|build|create|use|provide|display|show|send|offer|accept|enable|switch to)\s+\S/i.test(text) &&
+        !tentative(text) && !negative.test(text))) continue;
+      for (const finding of [first, second]) {
+        finding.field = "scope";
+        finding.label = "Conditional scope";
+        finding.status = "Unclear";
+        finding.items = [];
+      }
+      conditional.push({condition: branch[1], options, findings: [first, second]});
+      i++;
+    }
     const requestedItems = new Map();
     const itemName = text => text.toLowerCase().replace(/^(?:add|include|build|create)\s+/, "")
       .replace(/^(?:a|an|the)\s+/, "").replace(/[.!]$/, "").trim();
-    for (const finding of findings) {
+    for (const [index, finding] of findings.entries()) {
+      const previous = findings[index - 1];
+      const pronounWithdrawal = /^actually[,\s]+(?:please\s+)?(?:skip|omit|exclude|do not (?:add|include|build|create)) it[.!]?$/i.test(finding.quote);
+      const priorItem = pronounWithdrawal && previous?.items.length === 1 ? previous.items[0] : undefined;
+      if (priorItem) {
+        finding.field = "scope";
+        finding.label = "Scope restriction or deferral";
+        finding.status = "Confirmed";
+      }
       const withdrawal = finding.label === "Scope restriction or deferral" &&
         /^(?:actually[,\s]+)?(?:please\s+)?(?:skip|omit|exclude|do not (?:add|include|build|create))\s+(.+)$/i.exec(finding.quote);
-      if (withdrawal) {
-        const name = itemName(withdrawal[1]);
+      if (withdrawal || priorItem) {
+        const name = itemName(priorItem || withdrawal[1]);
         for (const prior of requestedItems.get(name) || []) {
           prior.items = prior.items.filter(item => itemName(item) !== name);
           prior.label = "Earlier scope revised by client";
@@ -267,7 +294,8 @@
     }
     if (findings.some(f => f.items.some(item => /\bpdf\b/i.test(item))) && !findings.some(f => f.field === "pdf")) missing("pdf");
     findings.forEach((f, i) => { f.id = i + 1; });
-    const open = findings.filter(f => f.status !== "Confirmed");
+    const grouped = new Set(conditional.flatMap(decision => decision.findings));
+    const open = findings.filter(f => f.status !== "Confirmed" && !grouped.has(f));
     const questions = open.map(f => ({
       id: f.id, priority: fields[f.field][2],
       text: f.field === "scope" && f.quote ? "Should this be included at launch? “" + f.quote + "”"
@@ -297,8 +325,8 @@
       }
     }
     const mergedIds = new Set(mergedQuestions.flatMap(q => q.relatedIds.slice(1)));
-    return {findings, hasQuotedHistory, questions: questions.filter(q => !mergedIds.has(q.id)), items: [...new Set(findings.flatMap(f => f.items))]};
+    return {findings, hasQuotedHistory, conditional, questions: questions.filter(q => !mergedIds.has(q.id)), items: [...new Set(findings.flatMap(f => f.items))]};
   }
   if (typeof module !== "undefined" && module.exports) module.exports = {review};
-  else globalThis.BriefReady = {review};
+  else globalThis.BriefReady = {review, dateIn: text => text.match(date)?.[0]};
 })();
