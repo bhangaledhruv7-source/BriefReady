@@ -232,3 +232,24 @@ test("excluded, conditional and withdrawn work stays off the launch checklist", 
   assert.deepEqual(review("Build a gallery and a blog. Omit the gallery.").items, ["a blog"]);
   assert.deepEqual(review("Skip the gallery. Add a gallery.").items, ["Add a gallery"]);
 });
+
+test("conditional alternatives share one decision and stay out of generated scope", () => {
+  const source = "If sponsors approve, add a booking form; otherwise use an email link. Build a gallery.";
+  const result = review(source);
+  assert.deepEqual(result.items, ["Build a gallery"]);
+  assert.equal(result.conditional.length, 1);
+  const [decision] = result.conditional;
+  assert.equal(decision.condition, "sponsors approve");
+  assert.deepEqual(decision.options, ["add a booking form", "use an email link"]);
+  for (const finding of decision.findings) {
+    assert.equal(finding.quote, source.slice(finding.start, finding.end));
+    assert.ok(!result.questions.some(q => q.id === finding.id));
+  }
+  assert.equal(review("If sponsors approve, add a booking form. Build a gallery. Otherwise use an email link.").conditional.length, 0);
+});
+
+test("an immediate singular withdrawal removes the preceding item only", () => {
+  assert.deepEqual(review("Build a gallery. Actually, skip it.").items, []);
+  assert.deepEqual(review("Build a gallery and a blog. Actually, skip it.").items, ["Build a gallery", "a blog"]);
+  assert.deepEqual(review("Build a gallery. Thanks. Actually, skip it.").items, ["Build a gallery"]);
+});
