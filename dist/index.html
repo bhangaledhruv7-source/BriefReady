@@ -18,6 +18,7 @@
       <a class="link" href="#walkthroughHeading">Walkthrough</a>
       <progress id="guideProgress" aria-label="Completed actions" max="3" value="0"></progress>
       <span id="guideCount" role="status"></span>
+      <button id="guideCompare" class="link" hidden>See changes</button>
       <button id="guideNext" class="secondary"></button>
     </nav>
     <section id="judgeWalkthrough" class="judge-walkthrough" aria-labelledby="walkthroughHeading" hidden>
@@ -63,7 +64,14 @@
       </section>
     </div>
     <section class="panel output" id="output" hidden aria-labelledby="output-heading">
-      <div class="section-head"><h2 id="output-heading">Project brief</h2><div class="sample-actions"><button id="printBrief" class="secondary">Print / Save PDF</button><button id="copyAll" class="primary">Copy full brief</button></div></div>
+      <div class="section-head"><h2 id="output-heading">Project brief</h2><div class="sample-actions"><button id="compareDraft" aria-controls="revisionPanel" aria-expanded="false" class="secondary">Compare drafts</button><button id="printBrief" class="secondary">Print / Save PDF</button><button id="copyAll" class="primary">Copy full brief</button></div></div>
+      <section id="revisionPanel" aria-labelledby="revisionHeading" hidden>
+        <div class="section-head"><h3 id="revisionHeading" tabindex="-1">What changed since the first draft?</h3>
+          <button class="link" id="closeRevision">Close comparison</button></div>
+        <p class="note">Only changed lines appear here, including your edits. This comparison stays out of the client copy and PDF.</p>
+        <div id="revisionLines"></div>
+        <div class="sample-actions"><a class="link" href="#evidenceTitle">Check task sources</a><a class="link" href="#brief">Edit current brief</a></div>
+      </section>
       <section class="readiness" aria-labelledby="readyTitle">
         <h3 id="readyTitle">Before you quote</h3>
         <div id="checks"></div>

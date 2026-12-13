@@ -10,6 +10,12 @@ Open `dist/index.html` in a fresh tab and choose **Try final-round example**. No
 2. **Decide what ships.** Under **Conditional scope decisions**, choose **Otherwise: use an email link**. The booking form stays out of the checklist. In this checkout, switch branches and check that the map remains.
 3. **Preview and undo.** Add your own note to the brief. Choose **Review date** or **Record a launch date change** and preview “Launch on 11 March.” The brief still says 8 March. Choose **Approve reply**, then **Undo last reply**. The original date and your note remain, and the reply returns to draft.
 
+### Compare the first draft with your decisions
+
+After approving the new date, choose **See changes** in the guide. Compare 8 March with 11 March, then choose **Undo date change**. Both dates disappear from the comparison because the current date matches the first draft again. Your own note, the map and the selected fallback remain.
+
+Use **Compare drafts** under Project brief for any request. It compares the initial generated brief and checklist with your current edits, line by line. It counts repeated lines separately and ignores blank lines and reordering. The comparison is private to this tab and stays out of the client copy and PDF.
+
 ### Check a task that the client never requested
 
 After the walkthrough, add “☐ Custom analytics” on its own line in the checklist. Select **Check task sources**. The map links to the words you corrected, the email link shows the selected fallback, and analytics has no match. Expand **Source correction** and choose **Show in request**, then **Return to task**. Change the fallback to the booking form and check that its source replaces the email option.

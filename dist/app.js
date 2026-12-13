@@ -169,6 +169,10 @@ function draftPositions(lines) {
   }
   return result;
 }
+function hasOtherSource(item, excluded) {
+  return analysis.findings.some(f => f !== excluded && f.items.includes(item)) ||
+    analysis.approvals.some(entry => entry !== excluded && entry.items.includes(item));
+}
 function correctionPlan() {
   const {span, finding} = correction;
   const type = el("correctionType").value;
@@ -205,7 +209,7 @@ function correctionPlan() {
     for (const item of finding.items) {
       const line = "☐ " + item;
       const index = lines.indexOf(line);
-      if (index < 0 || analysis.findings.some(other => other !== finding && other.items.includes(item))) continue;
+      if (index < 0 || hasOtherSource(item, finding)) continue;
       if (index !== lines.lastIndexOf(line)) return {error:"This checklist entry appears twice. Remove the duplicate before correcting it."};
       lines.splice(index, 1);
       removed.push(item);
@@ -309,7 +313,7 @@ function chooseScopeOption(decision, index) {
     const lineIndex = lines.indexOf(previousLine);
     const itemIndex = items.indexOf(previousItem);
     const removeItem = conditionalChecklistEntries.has(decision.chosen) &&
-      !analysis.findings.some(f => f !== previous && f.items.includes(decision.chosen));
+      !hasOtherSource(decision.chosen, previous);
     if (lineIndex < 0 || lineIndex !== lines.lastIndexOf(previousLine) ||
         (removeItem && (itemIndex < 0 || itemIndex !== items.lastIndexOf(previousItem)))) {
       notify("The earlier option was edited. Restore its generated text before changing the choice.");
@@ -420,8 +424,27 @@ function undoPatch(value, patch) {
   lines.splice(hits[0], patch.added.length, ...patch.removed);
   return lines.join("\n");
 }
-function restoreBrief(value, patch, removals) {
-  const reverted = undoPatch(value, patch);
+function undoFollowupBrief(value, patch) {
+  const lines = value.split("\n");
+  const expected = patch.added.filter(Boolean);
+  const targets = new Set(expected);
+  if (!expected.length || targets.size !== expected.length) return undefined;
+  const positions = [];
+  for (const [index,line] of lines.entries()) {
+    if (!targets.has(line)) continue;
+    if (line !== expected[positions.length]) return undefined;
+    positions.push(index);
+  }
+  if (positions.length !== expected.length) return undefined;
+  // Remove the separator we generated only if it still follows the last addition.
+  const separator = positions.at(-1) + 1;
+  if (patch.added.at(-1) === "" && lines[separator] === "") lines.splice(separator,1);
+  for (const position of positions.reverse()) lines.splice(position,1);
+  lines.splice(positions.at(-1),0,...patch.removed);
+  return lines.join("\n");
+}
+function restoreBrief(value, patch, removals, followup) {
+  const reverted = followup ? undoFollowupBrief(value, patch) : undoPatch(value, patch);
   if (reverted === undefined) return undefined;
   const lines = reverted.split("\n");
   // A later independent confirmation can outlive the first approved reply.
@@ -469,9 +492,47 @@ function approve(question, answer, include) {
   updateWalkthrough();
   notify("Reply approved and added to the brief.");
 }
+function undoFollowupTasks(value, patch, sharedLines) {
+  // Each selected follow-up is a separate checklist line. Manual tasks can
+  // sit between them, but every approved line must still be identifiable.
+  const lines = value.split("\n");
+  const added = new Set(patch.added);
+  const matches = new Set();
+  for (const line of lines) {
+    if (!added.has(line)) continue;
+    if (matches.has(line)) return undefined;
+    matches.add(line);
+  }
+  if (matches.size !== added.size) return undefined;
+  const result = lines.filter(line => !added.has(line) || sharedLines.has(line));
+  if (patch.removed.length && !sharedLines.size) {
+    result.splice(lines.indexOf(patch.added[0]), 0, ...patch.removed);
+  }
+  return result.join("\n");
+}
 function undoReply() {
-  const brief = restoreBrief(el("brief").value, latestReply.brief, latestReply.removals);
-  const checklist = undoPatch(el("checklist").value, latestReply.checklist);
+  const brief = restoreBrief(el("brief").value, latestReply.brief, latestReply.removals, latestReply.followup);
+  const {evidence, checklist:patch} = latestReply;
+  // Replace the approved block in place so a shared task keeps its position
+  // relative to any manual entries the reviewer added afterward.
+  const sharedLines = new Set();
+  for (const item of evidence?.items || []) {
+    if (hasOtherSource(item, evidence)) sharedLines.add(listItemText("☐ ", item));
+  }
+  const retained = patch.added.filter(line => sharedLines.has(line));
+  let checklist = latestReply.followup
+    ? undoFollowupTasks(el("checklist").value, patch, sharedLines)
+    : undoPatch(el("checklist").value, retained.length ? {...patch, removed:retained} : patch);
+  if (checklist !== undefined && evidence) {
+    for (const item of evidence.items) {
+      const line = listItemText("☐ ", item);
+      if (!sharedLines.has(line) && conditionalChecklistEntries.has(item) && !patch.added.includes(line)) {
+        // A conditional selection created this line before the reply and has since switched.
+        checklist = undoPatch(checklist, {added:[line], removed:[]});
+        if (checklist === undefined) break;
+      }
+    }
+  }
   if (brief === undefined || checklist === undefined) {
     notify("Undo could not locate the approved text or its original place. The draft has been kept as edited.");
     return;
@@ -479,6 +540,12 @@ function undoReply() {
   el("brief").value = brief;
   el("checklist").value = checklist;
   analysis.approvals = analysis.approvals.filter(entry => entry !== latestReply.evidence);
+  for (const item of evidence?.items || []) {
+    if (!hasOtherSource(item)) conditionalChecklistEntries.delete(item);
+    else if (patch.added.includes(listItemText("☐ ", item)) && analysis.conditional.some(d => d.chosen === item)) {
+      conditionalChecklistEntries.add(item);
+    }
+  }
   recordDecision("Undid “" + el("lastReply").textContent + "”");
   if (latestReply.followup) {
     latestReply = undefined;
@@ -605,6 +672,8 @@ function runReview() {
   const unresolved = analysis.findings.filter(f => f.status !== "Confirmed");
   el("brief").value = ["Confirmed details", ...confirmed.map(confirmedLine), ...(confirmed.length ? [] : [emptyDetails]), "", "Open decisions", ...unresolved.map(unresolvedLine)].join("\n");
   el("checklist").value = analysis.items.map(item => "☐ " + item).join("\n");
+  analysis.initial = {brief:el("brief").value,checklist:el("checklist").value};
+  toggleComparison(false, false);
   el("checklist").placeholder = "No launch deliverables confirmed yet.";
   drawQuestions();
   drawConditions();
@@ -743,7 +812,11 @@ function updateWalkthrough() {
   const completed = Number(sourceDone) + Number(Boolean(choice)) + Number(demoDateRestored && !changeApproved);
   el("guideProgress").value = completed;
   el("guideCount").textContent = completed + " of 3";
-  const [label, action] = changeApproved ? ["Undo date change", undoReply]
+  el("guideCompare").hidden = completed < 3 && !changeApproved;
+  const [label, action] = changeApproved ? ["Undo date change", () => {
+      undoReply();
+      if (!latestReply && !el("revisionPanel").hidden) toggleComparison(true);
+    }]
     : !sourceDone ? ["Select map phrase", () => {
       const phrase = "browse the stall map";
       const start = snapshot.indexOf(phrase);
@@ -782,6 +855,63 @@ el("guideReply").onclick = () => {
 function recordDecision(text) {
   el("events").append(element("li", text));
 }
+// Cancel identical lines one occurrence at a time, preserving the order of
+// unmatched lines on each side. No quadratic diff table for large requests.
+function unmatchedLines(left, right) {
+  const remaining = new Map();
+  for (const line of right) remaining.set(line, (remaining.get(line) || 0) + 1);
+  return left.filter(line => {
+    const count = remaining.get(line);
+    if (!count) return true;
+    remaining.set(line,count - 1);
+    return false;
+  });
+}
+function drawComparisonOfDrafts() {
+  if (el("revisionPanel").hidden) return;
+  const target = el("revisionLines");
+  target.replaceChildren();
+  const lines = value => value.split("\n").filter(line => line.trim());
+  for (const [field,title] of [["checklist","Launch checklist"],["brief","Brief"]]) {
+    const before = lines(analysis.initial[field]);
+    const after = lines(el(field).value);
+    const removed = unmatchedLines(before, after);
+    const added = unmatchedLines(after, before);
+    if (!removed.length && !added.length) continue;
+    const group = element("section");
+    group.append(element("h4", title));
+    const columns = element("div",undefined,"revision-columns");
+    for (const [label,entries] of [["Removed",removed],["Added",added]]) {
+      const column = element("div");
+      column.append(element("strong",label + " · " + entries.length));
+      if (!entries.length) column.append(element("p","None","note"));
+      else {
+        const list = element("ul");
+        for (const entry of entries) list.append(element("li",entry.replace(/^☐ /,"")));
+        column.append(list);
+      }
+      columns.append(column);
+    }
+    group.append(columns);
+    target.append(group);
+  }
+  if (!target.childElementCount) target.append(element("p","No lines added or removed. Blank lines and changes in order are ignored."));
+}
+function toggleComparison(open, focus = true) {
+  el("revisionPanel").hidden = !open;
+  el("compareDraft").setAttribute("aria-expanded", String(open));
+  el("compareDraft").textContent = open ? "Hide changes" : "Compare drafts";
+  if (open) drawComparisonOfDrafts();
+  else el("revisionLines").replaceChildren();
+  if (focus) {
+    const destination = el(open ? "revisionHeading" : "compareDraft");
+    destination.focus({preventScroll:true});
+    destination.scrollIntoView({block:"start"});
+  }
+}
+el("compareDraft").onclick = () => toggleComparison(el("revisionPanel").hidden);
+el("guideCompare").onclick = () => toggleComparison(true);
+el("closeRevision").onclick = () => toggleComparison(false);
 function drawEvidence() {
   const sources = new Map();
   const register = (item, source) => {
@@ -888,6 +1018,7 @@ function drawEvidence() {
 }
 function refreshDraft() {
   if (!analysis) return;
+  drawComparisonOfDrafts();
   if (!el("sourceCorrection").hidden) previewCorrection();
   const {count, missingCount} = drawEvidence();
   const checks = el("checks");
