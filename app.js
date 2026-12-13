@@ -10,6 +10,7 @@ let selection;
 let correction;
 let latestReply;
 let demoDateRestored = false;
+const conditionalChecklistEntries = new Set();
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -23,9 +24,10 @@ function notify(message) {
   timer = setTimeout(() => { el("notice").textContent = ""; }, 6000);
 }
 function confirmedLine(finding) {
-  return finding.label + " — " + finding.quote;
+  return finding.label + " — " + finding.quote.replace(/\s*\r?\n\s*/g, " ");
 }
 function showSource(finding) {
+  selection = undefined;
   const source = el("source");
   const mark = element("mark", snapshot.slice(finding.start, finding.end));
   mark.tabIndex = -1;
@@ -98,7 +100,7 @@ function activeQuestions() {
   return [...firstByField, ...followups].slice(0, 3);
 }
 function unresolvedLine(f) {
-  return f.status + " · " + f.label + " — To be confirmed" + (f.quote ? " (“" + f.quote + "”)" : "");
+  return f.status + " · " + f.label + " — To be confirmed" + (f.quote ? " (“" + f.quote.replace(/\s*\r?\n\s*/g, " ") + "”)" : "");
 }
 function listItemText(marker, text) {
   const indent = " ".repeat(marker.length);
@@ -109,7 +111,10 @@ function captureSelection() {
   const source = el("source");
   if (!selected.rangeCount || selected.isCollapsed) return;
   const range = selected.getRangeAt(0);
-  if (!source.contains(range.startContainer) || !source.contains(range.endContainer)) return;
+  if (!source.contains(range.startContainer) || !source.contains(range.endContainer)) {
+    selection = undefined;
+    return;
+  }
   const before = document.createRange();
   before.selectNodeContents(source);
   before.setEnd(range.startContainer, range.startOffset);
@@ -123,12 +128,15 @@ function openCorrection(span, finding) {
   el("correctionQuote").textContent = snapshot.slice(span.start, span.end);
   el("correctionType").value = !finding || finding.items.length ? "deliverable" : (finding.status === "Confirmed" ? "detail" : "unclear");
   el("sourceCorrection").hidden = false;
+  previewCorrection();
   el("correctionType").focus();
 }
+const emptyDetails = "No confirmed details identified.";
 function insertBriefLine(text, line, open) {
   const lines = text.split("\n");
   const heading = lines.indexOf("Open decisions");
-  if (open || heading < 0) lines.push(line);
+  if (!open && lines[0] === "Confirmed details" && lines[1] === emptyDetails) lines[1] = line;
+  else if (open || heading < 0) lines.push(line);
   else lines.splice(heading, 0, line, "");
   return lines.join("\n");
 }
@@ -136,32 +144,132 @@ function addChecklist(text, item) {
   if (text.split("\n").includes(item)) return text;
   return text + (text && !text.endsWith("\n") ? "\n" : "") + item;
 }
-function saveCorrection(event) {
-  event.preventDefault();
+// Match each generated line to its finding in draft order. A corrected finding moves
+// to the end of its section. Leave ambiguous edits untouched.
+function draftPositions(lines) {
+  const positions = new Map();
+  lines.forEach((line,i) => {
+    if (!positions.has(line)) positions.set(line, []);
+    positions.get(line).push(i);
+  });
+  const peers = new Map();
+  for (const f of analysis.findings) {
+    if (f.reply) continue;
+    const line = f.status === "Confirmed" ? confirmedLine(f) : unresolvedLine(f);
+    if (!peers.has(line)) peers.set(line, []);
+    peers.get(line).push(f);
+  }
+  const result = new Map();
+  for (const [line, group] of peers) {
+    const matches = positions.get(line);
+    if (matches?.length !== group.length) continue;
+    group.sort((a,b) => (a.draftOrder ?? a.id) - (b.draftOrder ?? b.id));
+    group.forEach((f,i) => result.set(f, matches[i]));
+  }
+  return result;
+}
+function correctionPlan() {
   const {span, finding} = correction;
   const type = el("correctionType").value;
   const quote = snapshot.slice(span.start, span.end);
+  const alreadyClassified = finding && span.start === finding.start && span.end === finding.end && (
+    (type === "deliverable" && finding.items.length > 0) ||
+    (type === "detail" && finding.status === "Confirmed" && !finding.items.length) ||
+    (type === "unclear" && finding.status === "Unclear")
+  );
+  const current = el("checklist").value;
+  const lines = current.split("\n");
+  const removed = [];
+  let previousLine;
+  let dateRepair;
+  if (!alreadyClassified && finding) {
+    if (finding.reply || analysis.findings[finding.id - 1] !== finding) {
+      return {error:"This finding changed while the correction was open. Cancel and review the current decision."};
+    }
+    const positions = draftPositions(el("brief").value.split("\n"));
+    previousLine = positions.get(finding);
+    if (previousLine === undefined) {
+      return {error:"The brief line was edited or duplicated. Restore the original wording before correcting it."};
+    }
+    const question = analysis.questions.find(q => q.relatedIds?.includes(finding.id));
+    if (question && question.relatedIds.length > 1) {
+      const remaining = analysis.findings.filter(f => f !== finding && question.relatedIds.includes(f.id));
+      const quotes = remaining.map(f => "“" + f.quote + "”").join(" / ");
+      const text = remaining.length === 1 ? "Please confirm the launch date. " + quotes : "Which launch date should we use? " + quotes;
+      if (remaining.length === 1 && !positions.has(remaining[0])) {
+        return {error:"Restore the other launch-date line before correcting this conflict."};
+      }
+      dateRepair = {question, remaining, text, position:positions.get(remaining[0])};
+    }
+    for (const item of finding.items) {
+      const line = "☐ " + item;
+      const index = lines.indexOf(line);
+      if (index < 0 || analysis.findings.some(other => other !== finding && other.items.includes(item))) continue;
+      if (index !== lines.lastIndexOf(line)) return {error:"This checklist entry appears twice. Remove the duplicate before correcting it."};
+      lines.splice(index, 1);
+      removed.push(item);
+    }
+  }
+  const kept = lines.join("\n");
+  const checklist = type === "deliverable" && !alreadyClassified ? addChecklist(kept, listItemText("☐ ", quote)) : kept;
+  return {span, finding, type, quote, alreadyClassified, previousLine, dateRepair, checklist, removed, added:checklist !== kept};
+}
+function previewCorrection() {
+  const plan = correctionPlan();
+  const box = el("correctionPreview");
+  box.replaceChildren();
+  if (plan.error) box.append(element("p", plan.error));
+  else if (plan.alreadyClassified) box.append(element("p","Already classified. No changes."));
+  else {
+    box.append(element("strong", plan.type === "unclear" ? "Move to open decisions" : "Record in confirmed details"));
+    if (plan.dateRepair) box.append(element("p", plan.dateRepair.question.edited
+      ? "Your edited date question will stay in place. Check it against the remaining dates."
+      : "Updated question — " + plan.dateRepair.text));
+    for (const item of plan.removed) box.append(element("p","Remove from checklist — " + item));
+    if (plan.added) box.append(element("p","Add to checklist — " + plan.quote));
+    else if (!plan.removed.length) box.append(element("p","Checklist unchanged."));
+  }
+}
+el("correctionType").onchange = previewCorrection;
+function saveCorrection(event) {
+  event.preventDefault();
+  const plan = correctionPlan();
+  if (plan.error) { previewCorrection(); notify(plan.error); return; }
+  const {span, finding, type, quote, alreadyClassified} = plan;
+  if (alreadyClassified) {
+    el("sourceCorrection").hidden = true;
+    showSource(finding);
+    notify("The finding already has this classification.");
+    return;
+  }
   const updated = {...span, quote, id:finding?.id ?? analysis.findings.length + 1,
+    draftOrder:++analysis.lastDraftOrder,
     label:type === "deliverable" ? "Launch scope" : "Project detail",
     status:type === "unclear" ? "Unclear" : "Confirmed", field:type === "deliverable" ? "scope" : "detail",
     items:type === "deliverable" ? [quote] : []};
   const brief = el("brief");
   const checklist = el("checklist");
   if (finding) {
-    const original = finding.status === "Confirmed" ? confirmedLine(finding) : unresolvedLine(finding);
-    brief.value = brief.value.split("\n").filter(line => line !== original).join("\n");
-    analysis.questions = analysis.questions.filter(q => q.id !== finding.id && !q.relatedIds?.includes(finding.id));
-    analysis.findings[finding.id - 1] = updated;
-    for (const item of finding.items) {
-      if (!analysis.findings.some(other => other !== updated && other.items.includes(item))) {
-        checklist.value = checklist.value.split("\n").filter(line => line !== "☐ " + item).join("\n");
+    const lines = brief.value.split("\n");
+    if (plan.dateRepair) {
+      const {question, remaining, text, position} = plan.dateRepair;
+      question.id = remaining[0].id;
+      question.relatedIds = remaining.map(f => f.id);
+      if (!question.edited) question.text = text;
+      if (remaining.length === 1) {
+        remaining[0].label = "Launch date to reconfirm";
+        lines[position] = unresolvedLine(remaining[0]);
       }
     }
+    lines.splice(plan.previousLine, 1);
+    brief.value = lines.join("\n");
+    analysis.questions = analysis.questions.filter(q => q.id !== finding.id && !q.relatedIds?.includes(finding.id));
+    analysis.findings[finding.id - 1] = updated;
   } else analysis.findings.push(updated);
+  checklist.value = plan.checklist;
   if (updated.status === "Unclear") {
     analysis.questions.push({id:updated.id,text:"What should we record for “" + quote + "”?"});
   } else if (updated.items.length) {
-    checklist.value = addChecklist(checklist.value, listItemText("☐ ", quote));
     for (const missing of analysis.findings.filter(f => f.field === "scope" && f.status === "Missing")) {
       brief.value = brief.value.split("\n").filter(line => line !== unresolvedLine(missing)).join("\n");
       const question = analysis.questions.find(q => q.id === missing.id);
@@ -175,8 +283,67 @@ function saveCorrection(event) {
   drawFindings();
   drawQuestions();
   showSource(updated);
+  recordDecision(updated.status + " · " + updated.label + " — " + quote);
   updateWalkthrough();
   notify("Finding saved and draft updated.");
+}
+function selectedScopeLine(decision, option) {
+  const number = analysis.conditional.indexOf(decision) + 1;
+  const branch = option === decision.options[0] ? "primary" : "fallback";
+  return "Selected launch option — " + option + " (Decision " + number + ", " + branch + " for “If " + decision.condition + "”)";
+}
+function chooseScopeOption(decision, index) {
+  const option = decision.options[index];
+  const selected = decision.findings[index];
+  const previous = decision.findings.find(finding => finding.items.includes(decision.chosen));
+  const brief = el("brief");
+  const checklist = el("checklist");
+  const nextItem = "☐ " + option;
+  const previousItem = "☐ " + decision.chosen;
+  const nextLine = selectedScopeLine(decision, option);
+  const lines = brief.value.split("\n");
+  const items = checklist.value.split("\n");
+  if (previous) {
+    const previousLine = selectedScopeLine(decision, decision.chosen);
+    const lineIndex = lines.indexOf(previousLine);
+    const itemIndex = items.indexOf(previousItem);
+    const removeItem = conditionalChecklistEntries.has(decision.chosen) &&
+      !analysis.findings.some(f => f !== previous && f.items.includes(decision.chosen));
+    if (lineIndex < 0 || lineIndex !== lines.lastIndexOf(previousLine) ||
+        (removeItem && (itemIndex < 0 || itemIndex !== items.lastIndexOf(previousItem)))) {
+      notify("The earlier option was edited. Restore its generated text before changing the choice.");
+      return;
+    }
+    if (removeItem) {
+      items.splice(itemIndex, 1);
+      conditionalChecklistEntries.delete(decision.chosen);
+    }
+    lines[lineIndex] = nextLine;
+    previous.items = [];
+    brief.value = lines.join("\n");
+  } else {
+    const positions = draftPositions(lines);
+    const targets = decision.findings.map(f => positions.get(f));
+    if (targets.includes(undefined)) {
+      notify("A conditional line was edited or duplicated. Restore its original wording before choosing an option.");
+      return;
+    }
+    for (const index of targets.sort((a,b) => b - a)) lines.splice(index, 1);
+    brief.value = insertBriefLine(lines.join("\n"), nextLine, false);
+  }
+  for (const finding of decision.findings) {
+    finding.status = "Confirmed";
+    finding.label = finding === selected ? "Selected launch option" : "Scope restriction or deferral";
+  }
+  selected.items = [option];
+  recordDecision(decision.chosen ? "Switched from “" + decision.chosen + "” to “" + option + "”" : "Selected for launch — " + option);
+  decision.chosen = option;
+  if (!items.includes(nextItem)) conditionalChecklistEntries.add(option);
+  checklist.value = addChecklist(items.join("\n"), nextItem);
+  drawConditions(decision);
+  drawFindings();
+  updateWalkthrough();
+  notify("Launch scope updated.");
 }
 function drawConditions(focusDecision) {
   el("conditionalScope").hidden = el("jumpConditions").hidden = !analysis.conditional.length;
@@ -186,25 +353,11 @@ function drawConditions(focusDecision) {
     const group = element("fieldset");
     group.append(element("legend", "If " + decision.condition));
     for (const [index, option] of decision.options.entries()) {
-      const button = element("button", (index ? "Otherwise: " : "If approved: ") + option, "secondary");
-      button.disabled = Boolean(decision.chosen);
-      button.onclick = () => {
-        const selected = decision.findings[index];
-        for (const finding of decision.findings) {
-          el("brief").value = el("brief").value.split("\n").filter(line => line !== unresolvedLine(finding)).join("\n");
-          finding.status = "Confirmed";
-          finding.label = finding === selected ? "Selected launch option" : "Scope restriction or deferral";
-        }
-        selected.items = [option];
-        decision.chosen = option;
-        el("brief").value = insertBriefLine(el("brief").value, "Selected launch option — " + option, false);
-        el("checklist").value = addChecklist(el("checklist").value, "☐ " + option);
-        drawConditions(decision);
-        drawFindings();
-        updateWalkthrough();
-        notify("Selected option added to launch scope.");
-      };
+      const button = element("button", (index ? "Otherwise: " : "Then: ") + option, "secondary");
+      button.disabled = decision.chosen === option;
+      button.onclick = () => chooseScopeOption(decision, index);
       group.append(button);
+      if (!button.disabled) group.append(element("p", decision.chosen ? "Replaces “" + decision.chosen + "” as the launch choice." : "Selects this option for the launch checklist.", "note"));
     }
     if (decision.chosen) {
       const result = element("p", "Selected for launch: " + decision.chosen, "note");
@@ -221,17 +374,31 @@ function replyPlan(question, reply, include) {
   const label = question.relatedIds ? "Launch date" : resolved[0].label;
   const linkedQuestion = question.text.trim();
   const decision = "Client decision: " + label + " — " + reply + (linkedQuestion ? "\nLinked question: " + linkedQuestion : "");
-  const removed = resolved.map(f => f.status === "Confirmed" ? confirmedLine(f) : unresolvedLine(f));
   const currentBrief = el("brief").value;
   const currentLines = currentBrief.split("\n");
-  const existingDate = question.dateChange ? currentLines.indexOf(removed[0]) : -1;
-  const editedBrief = currentLines.filter(line => !removed.includes(line)).join("\n");
+  const positions = draftPositions(currentLines);
+  const targets = new Set(resolved.map(f => positions.get(f)));
+  if (targets.has(undefined)) return {error:"A linked brief line was edited or duplicated. Restore its original wording before approving this reply."};
+  const existingDate = question.dateChange ? positions.get(resolved[0]) : -1;
+  const removals = [];
   if (existingDate >= 0) currentLines.splice(existingDate, 1, decision);
-  const proposed = resolved[0].field === "schedule" ? BriefReady.dateIn(reply) : undefined;
-  const previous = question.dateChange ? BriefReady.dateIn(resolved[0].quote) : undefined;
-  return {resolved, linkedQuestion, decision,
-    conflict:previous && proposed && previous.toLowerCase() !== proposed.toLowerCase() ? "Launch date conflict: " + previous + " → " + proposed : "",
-    brief:existingDate >= 0 ? currentLines.join("\n") : insertBriefLine(editedBrief, decision, false),
+  else {
+    for (let index = currentLines.length - 1; index >= 0; index--) {
+      if (!targets.has(index)) continue;
+      removals.push({line:currentLines[index], before:currentLines[index - 1], after:currentLines[index + 1]});
+      currentLines.splice(index, 1);
+    }
+  }
+  const editedBrief = currentLines.join("\n");
+  const nextBrief = existingDate >= 0 ? editedBrief : insertBriefLine(editedBrief, decision, false);
+  const needsDate = question.dateChange || question.relatedIds?.length > 0;
+  const proposed = needsDate ? BriefReady.definiteReplyDate(reply) : undefined;
+  const error = needsDate && !proposed ? "Enter one confirmed launch date, such as 11 March."
+    : "";
+  const previous = question.dateChange ? BriefReady.definiteReplyDate(resolved[0].quote) : undefined;
+  return {resolved, linkedQuestion, decision, error,
+    conflict:previous && proposed && BriefReady.dateKey(previous) !== BriefReady.dateKey(proposed) ? "Launch date conflict: " + previous + " → " + proposed : "",
+    brief:nextBrief, briefPatch:textPatch(existingDate >= 0 ? currentBrief : editedBrief, nextBrief), removals,
     checklist:include ? addChecklist(el("checklist").value, listItemText("☐ ", reply)) : el("checklist").value};
 }
 function textPatch(before, after) {
@@ -251,12 +418,34 @@ function undoPatch(value, patch) {
   lines.splice(hits[0], patch.added.length, ...patch.removed);
   return lines.join("\n");
 }
+function restoreBrief(value, patch, removals) {
+  const reverted = undoPatch(value, patch);
+  if (reverted === undefined) return undefined;
+  const lines = reverted.split("\n");
+  // A later independent confirmation can outlive the first approved reply.
+  const heading = lines.indexOf("Open decisions");
+  if (patch.removed[0] === emptyDetails && lines[1] === emptyDetails &&
+      heading > 2 && lines.slice(2, heading).some(line => line.trim())) {
+    lines.splice(1, lines[2] === "" ? 2 : 1);
+  }
+  for (const {line, before, after} of [...removals].reverse()) {
+    const positions = Array.from({length:lines.length + 1}, (_, index) => index);
+    const both = positions.filter(index => lines[index - 1] === before && lines[index] === after);
+    const following = positions.filter(index => lines[index] === after);
+    const preceding = positions.filter(index => lines[index - 1] === before);
+    const match = [both, following, preceding].find(matches => matches.length === 1);
+    if (!match) return undefined;
+    lines.splice(match[0], 0, line);
+  }
+  return lines.join("\n");
+}
 function approve(question, answer, include) {
   const reply = answer.value.trim();
   if (!reply) { answer.focus(); notify("Enter the client’s reply before approving it."); return; }
   const plan = replyPlan(question, reply, include.checked);
+  if (plan.error) { notify(plan.error); return; }
   latestReply = {question, resolved:plan.resolved,
-    brief:textPatch(el("brief").value, plan.brief), checklist:textPatch(el("checklist").value, plan.checklist)};
+    brief:plan.briefPatch, removals:plan.removals, checklist:textPatch(el("checklist").value, plan.checklist)};
   question.closed = true;
   for (const f of plan.resolved) {
     f.reply = reply;
@@ -265,6 +454,7 @@ function approve(question, answer, include) {
   el("brief").value = plan.brief;
   el("checklist").value = plan.checklist;
   el("lastReply").textContent = "Latest decision: " + reply;
+  recordDecision("Approved reply — " + reply);
   el("replyHistory").hidden = false;
   drawFindings();
   drawQuestions();
@@ -274,14 +464,24 @@ function approve(question, answer, include) {
   notify("Reply approved and added to the brief.");
 }
 function undoReply() {
-  const brief = undoPatch(el("brief").value, latestReply.brief);
+  const brief = restoreBrief(el("brief").value, latestReply.brief, latestReply.removals);
   const checklist = undoPatch(el("checklist").value, latestReply.checklist);
   if (brief === undefined || checklist === undefined) {
-    notify("The approved reply’s text was edited. Restore that text before undoing so your edits are preserved.");
+    notify("Undo could not locate the approved text or its original place. The draft has been kept as edited.");
     return;
   }
   el("brief").value = brief;
   el("checklist").value = checklist;
+  recordDecision("Undid “" + el("lastReply").textContent + "”");
+  if (latestReply.followup) {
+    latestReply = undefined;
+    el("replyHistory").hidden = true;
+    el("followup").open = true;
+    updateWalkthrough();
+    el("newMessage").focus();
+    notify("Additions undone. Review the message again.");
+    return;
+  }
   latestReply.question.closed = false;
   for (const finding of latestReply.resolved) {
     delete finding.reply;
@@ -315,6 +515,7 @@ function drawQuestions() {
     input.value = q.text;
     input.oninput = () => {
       q.text = input.value;
+      q.edited = true;
       updateQuestionCopyButton();
     };
     const label = element("label", "Question " + (index + 1));
@@ -345,11 +546,20 @@ function drawQuestions() {
       if (preview.hidden) return;
       const plan = replyPlan(q, answer.value.trim(), check.checked);
       preview.replaceChildren(element("strong", "Proposed changes"));
+      if (plan.error) {
+        preview.append(element("p", plan.error));
+        return;
+      }
       if (plan.conflict) preview.append(element("p", plan.conflict));
       preview.append(element("p", plan.decision, "quote"),
-        element("p", check.checked ? "Checklist: add this reply as a launch item." : "Checklist: no change."));
+        element("p", plan.checklist !== el("checklist").value ? "Checklist: add this reply as a launch item." : "Checklist: no change."));
+      for (const row of BriefReady.compareScope(answer.value, el("checklist").value)) {
+        if (row.kind !== "review") preview.append(element("p", comparisonLabels[row.kind] + " — " + row.text, "note"));
+      }
     };
     answer.oninput = check.onchange = updatePreview;
+    input.addEventListener("input", updatePreview);
+    row.refreshPreview = updatePreview;
     updatePreview();
     details.append(element("summary","Add client reply"),replyLabel,answer,include,preview,approveButton);
     row.append(label,input,details);
@@ -365,9 +575,15 @@ function runReview() {
   snapshot = raw;
   selection = correction = latestReply = undefined;
   demoDateRestored = false;
+  conditionalChecklistEntries.clear();
   el("sourceCorrection").hidden = true;
   el("replyHistory").hidden = true;
   analysis = BriefReady.review(raw);
+  analysis.lastDraftOrder = analysis.findings.length;
+  el("events").replaceChildren();
+  recordDecision("Reviewed request · " + analysis.findings.length + " findings");
+  el("newMessage").value = "";
+  el("followup").open = el("history").open = false;
   updateRequestState();
   el("source").textContent = raw;
   el("quoteNote").hidden = !analysis.hasQuotedHistory;
@@ -378,7 +594,7 @@ function runReview() {
   drawFindings();
   const confirmed = analysis.findings.filter(f => f.status === "Confirmed");
   const unresolved = analysis.findings.filter(f => f.status !== "Confirmed");
-  el("brief").value = ["Confirmed details", ...confirmed.map(f => f.label + " — " + f.quote), ...(confirmed.length ? [] : ["No confirmed details identified."]), "", "Open decisions", ...unresolved.map(unresolvedLine)].join("\n");
+  el("brief").value = ["Confirmed details", ...confirmed.map(confirmedLine), ...(confirmed.length ? [] : [emptyDetails]), "", "Open decisions", ...unresolved.map(unresolvedLine)].join("\n");
   el("checklist").value = analysis.items.map(item => "☐ " + item).join("\n");
   el("checklist").placeholder = "No launch deliverables confirmed yet.";
   drawQuestions();
@@ -444,6 +660,7 @@ function updateRequestState() {
   if (status.textContent !== message) {
     status.textContent = message;
     el("copyAll").textContent = changed ? "Copy previous brief" : "Copy full brief";
+    el("printBrief").textContent = changed ? "Print previous brief" : "Print / Save PDF";
     el("copyQs").textContent = changed ? "Copy previous questions" : "Copy questions";
   }
 }
@@ -462,7 +679,11 @@ function loadSample(text, name) {
   el("review").focus();
 }
 el("sample").onclick = () => loadSample(sample, "café");
-el("round3Sample").onclick = () => loadSample(judgeSample, "final round");
+el("round3Sample").onclick = () => {
+  if (analysis || el("request").value.trim()) return loadSample(judgeSample, "final round");
+  loadSample(judgeSample, "final round");
+  runReview();
+};
 el("review").onclick = runReview;
 el("copyQs").onclick = event => copy(questionText(), event.currentTarget);
 el("copyAll").onclick = event => {
@@ -476,6 +697,7 @@ el("copyAll").onclick = event => {
 };
 
 document.addEventListener("selectionchange", captureSelection);
+el("source").onpointerdown = () => { selection = undefined; };
 el("correctSelection").onpointerdown = captureSelection;
 el("correctSelection").onclick = () => {
   if (!selection) { notify("Select words in the reviewed request first."); return; }
@@ -486,29 +708,173 @@ el("correctSelection").onclick = () => {
   }
   openCorrection(selection, overlaps[0]);
 };
-el("cancelCorrection").onclick = () => { el("sourceCorrection").hidden = true; el("correctSelection").focus(); };
+el("cancelCorrection").onclick = () => {
+  selection = undefined;
+  window.getSelection().removeAllRanges();
+  el("sourceCorrection").hidden = true;
+  el("correctSelection").focus();
+};
 el("sourceCorrection").onsubmit = saveCorrection;
 el("undoReply").onclick = undoReply;
 
 function updateWalkthrough() {
+  refreshDraft();
   el("judgeWalkthrough").hidden = snapshot !== judgeSample;
+  el("guideNav").hidden = snapshot !== judgeSample;
   if (snapshot !== judgeSample) return;
-  el("guideSourceResult").textContent = analysis.findings.some(f => f.items.includes("browse the stall map"))
+  const sourceDone = analysis.findings.some(f => f.items.includes("browse the stall map"));
+  el("guideSourceResult").textContent = sourceDone
     ? "The selected phrase is in the launch checklist." : "";
   const choice = analysis.conditional[0]?.chosen;
   el("guideConditionResult").textContent = choice ? "Launch option selected: " + choice : "";
-  const changeApproved = latestReply?.question.dateChange;
+  const changeApproved = latestReply?.question?.dateChange;
   el("guideReply").textContent = changeApproved ? "Go to undo" : "Preview a date change";
   el("guideReplyResult").textContent = changeApproved ? "Date change approved. Undo to restore 8 March."
     : demoDateRestored ? "Original date restored." : "";
+  const completed = Number(sourceDone) + Number(Boolean(choice)) + Number(demoDateRestored && !changeApproved);
+  el("guideProgress").value = completed;
+  el("guideCount").textContent = completed + " of 3";
+  const [label, action] = changeApproved ? ["Undo date change", undoReply]
+    : !sourceDone ? ["Select map phrase", () => {
+      const phrase = "browse the stall map";
+      const start = snapshot.indexOf(phrase);
+      selection = {start, end:start + phrase.length};
+      el("correctSelection").click();
+      if (!el("sourceCorrection").hidden && el("correctionQuote").textContent === phrase) {
+        el("correctionType").value = "deliverable";
+        previewCorrection();
+      }
+    }]
+    : !choice ? ["Choose scope", () => el("conditionalHeading").focus()]
+    : !demoDateRestored ? ["Review date", () => el("guideReply").click()]
+    : ["View brief", () => el("brief").focus()];
+  el("guideNext").textContent = label;
+  el("guideNext").onclick = action;
 }
 el("guideSource").onclick = () => el("source").focus();
 el("guideReply").onclick = () => {
-  if (latestReply?.question.dateChange) {
+  if (latestReply?.question?.dateChange) {
     el("undoReply").focus();
     return;
   }
   const date = analysis.findings.find(f => f.field === "schedule" && f.status === "Confirmed" && !f.reply);
-  if (date) el("change-date-" + date.id).click();
+  if (date) {
+    const firstPreview = !analysis.questions.some(q => q.id === date.id);
+    el("change-date-" + date.id).click();
+    const answer = el("answer-" + date.id);
+    if (firstPreview && answer && !answer.value) {
+      answer.value = "Launch on 11 March.";
+      answer.dispatchEvent(new Event("input", {bubbles:true}));
+    }
+  }
   else notify("The launch date finding has changed. Load the final-round example in a fresh tab to repeat the walkthrough.");
+};
+
+function recordDecision(text) {
+  el("events").append(element("li", text));
+}
+function refreshDraft() {
+  if (!analysis) return;
+  if (!el("sourceCorrection").hidden) previewCorrection();
+  const checks = el("checks");
+  checks.replaceChildren();
+  const add = (title, status, ok) => {
+    const item = element("div", undefined, ok ? "checked" : "pending");
+    item.append(element("strong", title), element("span", status));
+    checks.append(item);
+  };
+  const count = el("checklist").value.split("\n").filter(line => /[\p{L}\p{N}]/u.test(line)).length;
+  add("Deliverables", count ? count + " listed" : "None listed", count);
+  for (const [field,title] of Object.entries({schedule:"Launch date",budget:"Budget",content:"Content",approval:"Sign-off"})) {
+    const facts = analysis.findings.filter(f => f.field === field);
+    const open = facts.some(f => !f.reply && f.status !== "Confirmed");
+    add(title, !facts.length ? "Not detected" : open ? "Needs review" : facts.some(f => f.reply) ? "Reply recorded" : "Recorded", facts.length && !open);
+  }
+  const pending = analysis.conditional.filter(d => !d.chosen).length;
+  if (analysis.conditional.length) add("Conditions", pending ? pending + " undecided" : "Resolved", !pending);
+  drawComparison();
+  for (const row of el("questions").children) row.refreshPreview?.();
+}
+el("checklist").oninput = el("brief").oninput = refreshDraft;
+
+const comparisonLabels = {new:"Possible addition", existing:"Already listed", review:"Review manually"};
+function drawComparison() {
+  const box = el("comparison");
+  const message = el("newMessage").value.trim();
+  const current = el("checklist").value;
+  const rows = BriefReady.compareScope(message, current);
+  box.replaceChildren();
+  el("changeActions").hidden = !rows.length;
+  el("acceptItems").disabled = true;
+  if (!rows.length) return;
+  box.append(element("p", "Matches use wording, not meaning. Select only agreed additions. Dates and removals need separate review.", "note"));
+  const selected = new Set();
+  for (const row of rows) {
+    const line = element(row.kind === "new" ? "label" : "p", undefined, "comparison-line");
+    if (row.kind === "new") {
+      const input = element("input");
+      input.type = "checkbox";
+      input.onchange = () => {
+        if (input.checked) selected.add(row.text);
+        else selected.delete(row.text);
+        el("acceptItems").disabled = !selected.size;
+      };
+      line.append(input);
+    }
+    line.append(element("strong", comparisonLabels[row.kind]), " — " + row.text);
+    box.append(line);
+  }
+  el("copyChanges").onclick = event => copy(["Scope comparison for review", ...rows.map(row => comparisonLabels[row.kind] + " — " + row.text)].join("\n"), event.currentTarget);
+  el("acceptItems").onclick = () => {
+    if (current !== el("checklist").value || message !== el("newMessage").value.trim()) return drawComparison();
+    if (!selected.size) return;
+    const before = el("brief").value;
+    const items = [...selected];
+    const after = insertBriefLine(before, items.map(item => "Approved addition — " + item).join("\n"), false);
+    const next = items.reduce((draft,item) => addChecklist(draft, "☐ " + item), current);
+    latestReply = {followup:message, brief:textPatch(before,after), checklist:textPatch(current,next), removals:[]};
+    el("brief").value = after;
+    el("checklist").value = next;
+    el("lastReply").textContent = "Approved additions — " + items.join(", ");
+    recordDecision(el("lastReply").textContent);
+    el("replyHistory").hidden = false;
+    updateWalkthrough();
+    el("undoReply").focus();
+    notify("Selected additions approved. Other requests are unchanged.");
+  };
+}
+el("newMessage").oninput = drawComparison;
+el("tryChange").onclick = () => {
+  if (el("newMessage").value.trim() && !confirm("Replace the follow-up message with an example?")) return;
+  el("newMessage").value = "Can you also add online payments and a customer dashboard? Maybe add a blog.";
+  drawComparison();
+  el("newMessage").focus();
+};
+for (const [title, text] of [
+  ["Conflicting dates", "Build a portfolio. Launch on 8 March. Launch on 11 March."],
+  ["Expanding scope", "Build a gallery. Add online payments. Launch on 12 June."],
+  ["Funding pending", "If funding clears, build a booking page, otherwise add a contact form."],
+  ["Changed plans", "Build a gallery. Actually, skip it. Add a newsletter. No online payments."]
+]) {
+  const button = element("button", title, "link");
+  button.onclick = () => loadSample(text, title);
+  el("scenarios").append(button);
+}
+function preparePrint() {
+  if (!analysis) return;
+  const sheet = el("printSheet");
+  sheet.replaceChildren(element("p", "BriefReady   /   Project brief", "print-brand"));
+  for (const [title, content] of [
+    ["Scope and decisions", el("brief").value],
+    ["Deliverables", el("checklist").value || "To be confirmed"],
+    ["Questions for the client", questionText()]
+  ]) {
+    if (content) sheet.append(element("h2", title), element("p", content));
+  }
+  document.body.classList.add("print-ready");
+}
+window.addEventListener("beforeprint", preparePrint);
+el("printBrief").onclick = () => {
+  preparePrint();
+  window.print();
 };

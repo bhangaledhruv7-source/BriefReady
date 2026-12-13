@@ -127,7 +127,7 @@
     if (assetDeadline && date.test(s) && !launch.test(s.replace(/\bdeadline\b/gi, ""))) {
       return {...result, label:"Content deadline", status:"Confirmed"};
     }
-    if (field === "schedule" && (!date.test(s) || vague.test(s))) return result;
+    if (field === "schedule" && (vague.test(s) || !definiteReplyDate(s))) return result;
     if (ownsAsset) return {...result, status:statesAssetDelivery(s) ? "Confirmed" : "Unclear"};
     if ((field === "schedule" && date.test(s)) ||
         (field === "approval" && /\b(?:when|by|once)\b/i.test(s))) {
@@ -219,18 +219,43 @@
     }
     return {findings, hasQuotedHistory};
   }
+  function qualifiesPrevious(text) {
+    return /^(?:but\s+)?(?:only if\b|(?:subject to|pending)\s+(?:(?:client|team|budget|final|written|sponsor)\s+)*approval\b|(?:it|that|this)(?:['’]s| is| would be)\s+(?:only\s+)?(?:optional|tentative|a nice[- ]to[- ]have|dependent on\b)|optional[.!]?$)/i.test(text)
+      && !deliverable.test(text);
+  }
   function review(source) {
     const {findings, hasQuotedHistory} = readFindings(source);
     const conditional = [];
-    for (let i = 0; i + 1 < findings.length; i++) {
-      const first = findings[i];
-      const second = findings[i + 1];
+    for (let i = 0; i < findings.length; i++) {
+      let first = findings[i];
+      let second = findings[i + 1];
+      if (first.items.length && second && qualifiesPrevious(second.quote) &&
+          /^[;\s]*$/.test(source.slice(first.end, second.start))) {
+        first.end = second.end;
+        first.quote = source.slice(first.start, first.end);
+        first.items = [];
+        first.status = "Unclear";
+        first.label = "Conditional launch request";
+        findings.splice(i + 1, 1);
+        continue;
+      }
       const branch = /^if\s+([^,]+),\s*(.+)$/i.exec(first.quote);
-      const fallback = /^otherwise[,\s]+(.+)$/i.exec(second.quote);
-      if (!branch || !fallback || !/^[;\s]*$/.test(source.slice(first.end, second.start))) continue;
-      const options = [branch[2], fallback[1]].map(text => text.replace(/[.!]$/, "").trim());
+      if (!branch) continue;
+      const inline = /,\s*(?=otherwise[,\s])/i.exec(branch[2]);
+      if (!inline && (!second || !/^[;\s]*$/.test(source.slice(first.end, second.start)))) continue;
+      const primary = inline ? branch[2].slice(0, inline.index).trimEnd() : branch[2];
+      const alternative = inline ? branch[2].slice(inline.index + inline[0].length) : second.quote;
+      const fallback = /^otherwise[,\s]+(.+)$/i.exec(alternative);
+      if (!fallback || alternative.endsWith("?") || /\botherwise\b/i.test(fallback[1])) continue;
+      const options = [primary, fallback[1]].map(text => text.replace(/[.!]$/, "").trim());
       if (!options.every(text => /^(?:add|include|build|create|use|provide|display|show|send|offer|accept|enable|switch to)\s+\S/i.test(text) &&
         !tentative(text) && !negative.test(text))) continue;
+      if (inline) {
+        const primaryQuote = first.quote.slice(0, -branch[2].length) + primary;
+        second = classify({quote:alternative, start:first.end - alternative.length, end:first.end});
+        first = classify({quote:primaryQuote, start:first.start, end:first.start + primaryQuote.length});
+        findings.splice(i, 1, first, second);
+      }
       for (const finding of [first, second]) {
         finding.field = "scope";
         finding.label = "Conditional scope";
@@ -275,15 +300,15 @@
     if (!findings.some(f => f.field === "scope" && (f.items.length || f.status === "Unclear"))) missing("scope");
     // Conflicting schedules are decisions for the client.
     const schedules = findings.filter(f => f.field === "schedule" && f.status === "Confirmed" && date.test(f.quote));
-    const currentDates = new Set(schedules.map(f => f.quote.match(date)[0].toLowerCase()));
+    const currentDates = new Set(schedules.map(f => dateKey(definiteReplyDate(f.quote))));
     if (currentDates.size > 1) {
       for (const f of schedules) { f.status = "Unclear"; f.label = "Conflicting launch date"; }
     } else if (currentDates.size === 1) {
       for (const f of findings) {
         if (f.label !== "Launch date to reconfirm") continue;
-        const oldDate = f.quote.match(date);
+        const oldDate = definiteReplyDate(f.quote);
         const explicitHistory = /\b(?:old|previous|former|original)\s+(?:launch date|release date|deadline)\s+was\b|\b(?:we|i)\s+had planned to launch\b/i;
-        if (oldDate && explicitHistory.test(f.quote) && !currentDates.has(oldDate[0].toLowerCase())) {
+        if (oldDate && explicitHistory.test(f.quote) && !currentDates.has(dateKey(oldDate))) {
           f.field = "detail";
           f.label = "Previous launch date";
           f.status = "Confirmed";
@@ -328,6 +353,77 @@
     const mergedIds = new Set(mergedQuestions.flatMap(q => q.relatedIds.slice(1)));
     return {findings, hasQuotedHistory, conditional, questions: questions.filter(q => !mergedIds.has(q.id)), items: [...new Set(findings.flatMap(f => f.items))]};
   }
-  if (typeof module !== "undefined" && module.exports) module.exports = {review};
-  else globalThis.BriefReady = {review, dateIn: text => text.match(date)?.[0]};
+  function validDay(day, month, year) {
+    // A yearless February 29 is possible. Never let Date normalize an impossible day.
+    const leap = !year || (year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0));
+    return day >= 1 && day <= [0,31,leap ? 29 : 28,31,30,31,30,31,31,30,31,30,31][month];
+  }
+  function dateKey(value) {
+    const month = value.match(/[a-z]{3}/i);
+    const numbers = value.match(/\d+/g);
+    return month && numbers ? [month[0].toLowerCase(), ...numbers.map(Number)].join("-") : value.toLowerCase();
+  }
+  function definiteReplyDate(text) {
+    if (tentative(text) || negative.test(text) || /[?]|\b(?:around|unconfirmed|pending|tentative)\b/i.test(text)) return undefined;
+    const matches = [...text.matchAll(new RegExp(date.source, "gi"))];
+    if (matches.length !== 1) return undefined;
+    const {0:value, index} = matches[0];
+    if (!/\d/.test(value)) return /^(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|next week)$/i.test(value) ? value : undefined;
+    const suffix = text.slice(index + value.length);
+    if (/\d(?:st|nd|rd|th)?\s*(?:[-–—]|to|through)\s*$/i.test(text.slice(0,index)) ||
+        /^\s*(?:[-–—]|to|through)\s*\d/i.test(suffix)) return undefined;
+    const numbers = value.match(/\d+/g).map(Number);
+    if (/^\d{4}-/.test(value)) return validDay(numbers[2], numbers[1], numbers[0]) ? value : undefined;
+    if (/[/-]/.test(value)) {
+      const [a,b,year] = numbers;
+      return validDay(a,b,year) || validDay(b,a,year) ? value : undefined;
+    }
+    const month = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ").indexOf(value.match(/[a-z]{3}/i)[0].toLowerCase()) + 1;
+    const year = suffix.match(/^,?\s+(\d{4})\b/);
+    if (numbers.length !== 1 || !validDay(numbers[0], month, Number(year?.[1]))) return undefined;
+    return year ? value + year[0] : value;
+  }
+  function compareScope(message, checklist) {
+    const key = text => text.toLowerCase().trim().replace(/^[☐☑✓•-]\s*/, "")
+      .replace(/^(?:please\s+)?(?:add|build|create|include|provide|design|implement|we need)\s+/, "")
+      .replace(/^(?:a|an|the)\s+/, "").replace(/[.?!]+$/, "").replace(/\s+/g, " ");
+    const current = new Set();
+    for (const line of checklist.split("\n")) {
+      current.add(key(line));
+      const parts = line.split(/\s+and\s+|,\s+(?:and\s+)?/i);
+      if (parts.every(part => deliverable.test(part))) {
+        for (const part of parts) current.add(key(part));
+      }
+    }
+    // A later cancellation can invalidate an earlier sentence in the same reply.
+    const revision = negative.test(message) || /\b(?:actually|instead|replace|remove|cancel|drop|scratch|forget|hold off|on hold|cut|retract|postpone|except|rather than|changed my mind)\b/i.test(message);
+    const rows = [];
+    const seen = new Set();
+    const sentences = message.split(/(?<=[.?!])\s+|[\n;]+/).map(part => part.trim()).filter(Boolean);
+    for (const [index, source] of sentences.entries()) {
+      if (qualifiesPrevious(sentences[index + 1] || "")) {
+        rows.push({kind:"review", text:source});
+        continue;
+      }
+      const request = source.replace(/^(?:(?:can|could|would) you\s+)?(?:please\s+)?(?:also\s+)?/i, "");
+      const action = /^(?:add|include|build|create|design|implement|provide|we need)\s+(.+?)[.?!]*$/i.exec(request);
+      if (!action || revision || tentative(request) || /\b(?:after|before|once|when|only|but|subject to|until|assuming|pending|provided|phase|unless|tentative|unconfirmed)\b/i.test(request)) {
+        rows.push({kind:"review", text:source});
+        continue;
+      }
+      const parts = action[1].split(/\s+and\s+|,\s+(?:and\s+)?/i);
+      const items = parts.every(p => deliverable.test(p)) ? parts : [action[1]];
+      for (const item of items) {
+        const text = item.trim();
+        const id = key(text);
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        rows.push({kind:current.has(id) ? "existing" : deliverable.test(text) ? "new" : "review", text});
+      }
+    }
+    return rows;
+  }
+  const api = {review, definiteReplyDate, compareScope, dateKey};
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else globalThis.BriefReady = api;
 })();
