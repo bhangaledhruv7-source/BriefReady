@@ -295,6 +295,8 @@ async function check() {
     assert.equal(fullChecklist.length, 436);
     assert.equal(fullChecklist.at(-1), "☐ Build a blog");
     await page.keyboard.press("Tab"); // Edit brief and checklist
+    await page.keyboard.press("Tab"); // Check task sources
+    assert.equal(await page.evaluate(() => document.activeElement.id), "jumpEvidence");
     await page.keyboard.press("Tab"); // First finding's source
     const firstSource = page.getByRole("button", {name:/Highlight source.*workshop 1\.$/});
     assert.ok(await firstSource.evaluate(node => node === document.activeElement));
@@ -577,13 +579,14 @@ async function check() {
     await page.locator("#acceptItems").click();
     assert.equal(await tasks.inputValue(), baseline[1] + "\n☐ a customer dashboard");
     assert.match(await draft.inputValue(), /Approved addition — a customer dashboard/);
+    assert.match(await page.locator("#taskSources").textContent(), /Approved follow-up/);
     assert.equal(await page.locator("#comparison input").count(), 0);
     await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
     await page.emulateMedia({media:"print"});
     assert.equal(await page.locator("#workspace").isVisible(), false);
     const printed = await page.locator("#printSheet").innerText();
     assert.match(printed, /customer dashboard/);
-    assert.doesNotMatch(printed, /Maybe add a blog|Decision history|Try the three/);
+    assert.doesNotMatch(printed, /Maybe add a blog|Decision history|Try the three|Where did each task|Approved follow-up/);
     const documentBytes = await page.pdf({preferCSSPageSize:true});
     assert.equal(documentBytes.subarray(0,4).toString(), "%PDF");
     await page.emulateMedia({media:"screen"});
@@ -594,6 +597,7 @@ async function check() {
     assert.equal(await draft.inputValue(), baseline[0] + "\nKeep this edit");
     assert.equal(await tasks.inputValue(), baseline[1]);
     assert.match(await page.locator("#events").textContent(), /Undid/);
+    assert.doesNotMatch(await page.locator("#taskSources").textContent(), /Approved follow-up/);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     console.log("Passed follow-up comparison, selective approval, PDF generation and undo at 375px.");
     await page.reload();
@@ -632,6 +636,29 @@ async function check() {
     await dateAnswer.fill("Launch on 14 March.");
     await page.locator("#guideNext").click();
     assert.equal(await dateAnswer.inputValue(), "Launch on 14 March.");
+    const evidence = page.locator("#taskSources");
+    assert.equal(await page.locator("#evidenceCount").textContent(), "2 of 2 matched");
+    await evidence.getByText("Source correction",{exact:true}).click();
+    await evidence.getByRole("button",{name:"Show in request"}).click();
+    assert.equal(await page.locator("#source mark").textContent(), "browse the stall map");
+    await page.getByRole("button",{name:"Return to task"}).click();
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), "Show in request");
+    await evidence.getByText("Selected option",{exact:true}).click();
+    assert.match(await evidence.innerText(), /If sponsors approve/);
+    const tracedTasks = await tasks.inputValue();
+    await tasks.fill(tracedTasks + "\n☐ Custom analytics");
+    assert.equal(await page.locator("#evidenceCount").textContent(),"2 of 3 matched");
+    assert.match(await evidence.locator(".unlinked").innerText(), /Custom analytics/);
+    await tasks.fill(tracedTasks + "\n☐ use an email link");
+    assert.equal(await evidence.locator(".unlinked").count(),2);
+    await tasks.fill(tracedTasks);
+    await page.getByRole("button",{name:"Then: add a booking form"}).click();
+    assert.doesNotMatch(await evidence.textContent(), /use an email link/);
+    assert.match(await evidence.textContent(), /add a booking form/);
+    await page.getByRole("button",{name:"Otherwise: use an email link"}).click();
+    assert.equal(await draft.inputValue(), beforeDemoDate);
+    console.log("Passed checklist tracing, return focus, unmatched edits, duplicates and scope switches.");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.locator("details[open]").getByRole("button",{name:"Approve reply"}).click();
     assert.match(await draft.inputValue(), /Launch on 14 March/);
     await page.getByRole("button",{name:"Undo date change"}).click();
@@ -762,6 +789,24 @@ async function check() {
     await page.locator("#undoReply").click();
     assert.equal(await draft.inputValue(), correctedDates);
     console.log("Passed date-question repair, draft retention and undo after source correction.");
+    await page.reload();
+    await requestInput.fill("Maybe build a shop. Launch on 20 July.");
+    await page.locator("#review").click();
+    const shopQuestion = page.locator(".question").first();
+    assert.equal(await tasks.inputValue(), "");
+    const shopDraft = await draft.inputValue();
+    await shopQuestion.locator("summary").click();
+    await shopQuestion.getByLabel("Client’s reply").fill("Build a shop.");
+    await shopQuestion.getByRole("checkbox").check();
+    await shopQuestion.getByRole("button",{name:"Approve reply"}).click();
+    assert.equal(await tasks.inputValue(), "☐ Build a shop.");
+    assert.match(await evidence.textContent(), /Approved reply/);
+    await tasks.fill((await tasks.inputValue()) + "\n☐ Check mobile layouts");
+    await page.locator("#undoReply").click();
+    assert.equal(await tasks.inputValue(), "☐ Check mobile layouts");
+    assert.doesNotMatch(await evidence.textContent(), /Approved reply/);
+    assert.equal(await draft.inputValue(), shopDraft);
+    console.log("Passed first checklist approval and undo with a later manual task.");
     assert.deepEqual(errors, []);
     if (localFile) {
       assert.deepEqual(remoteRequests, []);

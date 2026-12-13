@@ -12,8 +12,8 @@
 <body>
   <header class="top"><div class="wrap mast"><a class="brand" href="#workspace"><span class="logo" aria-hidden="true">B</span>BriefReady</a><span class="private">Local workspace</span></div></header>
   <main id="workspace" class="wrap">
-    <div class="title-band"><h1>Project brief review</h1>
-    <p class="intro">See what’s included, what changed and what to ask before you quote.</p></div>
+    <div class="title-band"><h1>What’s in scope?</h1>
+    <p class="intro">Turn a client message into a brief. Trace each task back to its source before you quote.</p></div>
     <nav id="guideNav" hidden aria-label="Example progress">
       <a class="link" href="#walkthroughHeading">Walkthrough</a>
       <progress id="guideProgress" aria-label="Completed actions" max="3" value="0"></progress>
@@ -35,7 +35,7 @@
           <div class="sample-actions" id="scenarios"></div>
         </details>
         <label for="request">Paste one client request in English</label>
-        <textarea id="request" rows="7" placeholder="What did the client ask for?" aria-describedby="forwardHint count requestStatus"></textarea>
+        <textarea id="request" rows="7" placeholder="Build a gallery. Maybe add a blog. Launch soon." aria-describedby="forwardHint count requestStatus"></textarea>
         <p id="forwardHint" class="note" role="status"></p>
         <div class="actions"><button class="primary" id="review">Review request</button><span id="count">0 / 16,000</span></div>
         <p id="requestStatus" class="note" role="status"></p>
@@ -54,9 +54,11 @@
         <div class="section-head"><h2 id="review-heading" tabindex="-1">Findings</h2><span class="meta" id="total">Awaiting request</span></div>
         <a id="jumpConditions" class="link finding-action" href="#conditionalHeading" hidden>Resolve conditional scope</a>
         <a id="jumpBrief" class="link" href="#brief" hidden>Edit brief and checklist</a>
+        <a id="jumpEvidence" class="link" href="#evidenceTitle" hidden>Check task sources</a>
         <div id="findings">
-          <p class="empty">Review a request to see where each decision comes from.</p>
-          <dl class="legend"><dt>Confirmed</dt><dd>Explicit commitments and requirements.</dd><dt>Unclear</dt><dd>Wording that needs a client decision.</dd><dt>Missing</dt><dd>Details the client has yet to provide.</dd></dl>
+          <p class="empty">Example review</p>
+          <blockquote class="sample-quote">“Build a gallery. <mark>Maybe add a blog.</mark> Launch soon.”</blockquote>
+          <dl class="legend"><dt>Confirmed</dt><dd>Gallery goes on the checklist.</dd><dt>Unclear</dt><dd>Should the blog be part of launch?</dd><dt>Missing</dt><dd>Who will supply the images?</dd></dl>
         </div>
       </section>
     </div>
@@ -68,6 +70,11 @@
         <p class="note">Based on findings and approved replies. Check any manual edits before sharing.</p>
       </section>
       <div class="outputs"><div><label for="brief">Editable brief</label><textarea id="brief" rows="12"></textarea></div><div><label for="checklist">Deliverables checklist</label><textarea id="checklist" rows="12"></textarea></div></div>
+      <section id="evidencePanel" aria-labelledby="evidenceTitle">
+        <div class="section-head"><h3 id="evidenceTitle" tabindex="-1">Where did each task come from?</h3><span id="evidenceCount"></span></div>
+        <p class="note" id="evidenceHint"></p>
+        <div id="taskSources"></div>
+      </section>
       <details id="followup" class="review-tool">
         <summary>Compare a new client message with this checklist</summary>
         <label for="newMessage">Follow-up message</label>

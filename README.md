@@ -10,6 +10,12 @@ Open `dist/index.html` in a fresh tab and choose **Try final-round example**. No
 2. **Decide what ships.** Under **Conditional scope decisions**, choose **Otherwise: use an email link**. The booking form stays out of the checklist. In this checkout, switch branches and check that the map remains.
 3. **Preview and undo.** Add your own note to the brief. Choose **Review date** or **Record a launch date change** and preview “Launch on 11 March.” The brief still says 8 March. Choose **Approve reply**, then **Undo last reply**. The original date and your note remain, and the reply returns to draft.
 
+### Check a task that the client never requested
+
+After the walkthrough, add “☐ Custom analytics” on its own line in the checklist. Select **Check task sources**. The map links to the words you corrected, the email link shows the selected fallback, and analytics has no match. Expand **Source correction** and choose **Show in request**, then **Return to task**. Change the fallback to the booking form and check that its source replaces the email option.
+
+The comparison uses exact checklist wording, including the checkbox. It also links tasks added through approved replies and follow-ups. Duplicate lines and unmatched text need manual review. A match does not establish client consent. These review notes stay out of the client PDF.
+
 ### Try a new request
 
 Paste “Build a contact page. Add a blog. Only if funded.” and review it. The checklist should contain only the contact page. The blog stays open for clarification. Under **Compare a new client message with this checklist**, try “Add a contact page and a gallery.” Only the gallery should be available for approval. **Print / Save PDF** includes the editable brief, checklist and shortlisted questions. The decision history stays in this tab.
