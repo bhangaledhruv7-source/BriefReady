@@ -26,7 +26,7 @@ function notify(message) {
 function confirmedLine(finding) {
   return finding.label + " — " + finding.quote.replace(/\s*\r?\n\s*/g, " ");
 }
-function showSource(finding) {
+function showSource(finding, origin) {
   selection = undefined;
   const source = el("source");
   const mark = element("mark", snapshot.slice(finding.start, finding.end));
@@ -34,7 +34,8 @@ function showSource(finding) {
   source.replaceChildren(snapshot.slice(0, finding.start), mark, snapshot.slice(finding.end));
   const back = el("returnFinding");
   back.hidden = false;
-  back.onclick = () => el("source-for-" + finding.id).focus();
+  back.textContent = origin ? "Return to task" : "Return to finding";
+  back.onclick = () => (origin?.isConnected ? origin : el("source-for-" + finding.id) || el("evidenceTitle")).focus();
   mark.focus({preventScroll: true});
   mark.scrollIntoView({block: "start"});
 }
@@ -402,8 +403,9 @@ function replyPlan(question, reply, include) {
     checklist:include ? addChecklist(el("checklist").value, listItemText("☐ ", reply)) : el("checklist").value};
 }
 function textPatch(before, after) {
-  const left = before.split("\n");
-  const right = after.split("\n");
+  // Empty drafts contain no lines to restore before later manual entries.
+  const left = before === "" ? [] : before.split("\n");
+  const right = after === "" ? [] : after.split("\n");
   let start = 0;
   while (start < left.length && start < right.length && left[start] === right[start]) start++;
   let end = 0;
@@ -446,6 +448,10 @@ function approve(question, answer, include) {
   if (plan.error) { notify(plan.error); return; }
   latestReply = {question, resolved:plan.resolved,
     brief:plan.briefPatch, removals:plan.removals, checklist:textPatch(el("checklist").value, plan.checklist)};
+  if (include.checked) {
+    latestReply.evidence = {items:[reply], label:"Approved reply", quote:reply, context:plan.linkedQuestion};
+    analysis.approvals.push(latestReply.evidence);
+  }
   question.closed = true;
   for (const f of plan.resolved) {
     f.reply = reply;
@@ -472,6 +478,7 @@ function undoReply() {
   }
   el("brief").value = brief;
   el("checklist").value = checklist;
+  analysis.approvals = analysis.approvals.filter(entry => entry !== latestReply.evidence);
   recordDecision("Undid “" + el("lastReply").textContent + "”");
   if (latestReply.followup) {
     latestReply = undefined;
@@ -579,6 +586,7 @@ function runReview() {
   el("sourceCorrection").hidden = true;
   el("replyHistory").hidden = true;
   analysis = BriefReady.review(raw);
+  analysis.approvals = [];
   analysis.lastDraftOrder = analysis.findings.length;
   el("events").replaceChildren();
   recordDecision("Reviewed request · " + analysis.findings.length + " findings");
@@ -590,6 +598,7 @@ function runReview() {
   el("returnFinding").hidden = true;
   el("output").hidden = false;
   el("jumpBrief").hidden = false;
+  el("jumpEvidence").hidden = false;
   el("sourceBox").hidden = false;
   drawFindings();
   const confirmed = analysis.findings.filter(f => f.status === "Confirmed");
@@ -773,9 +782,84 @@ el("guideReply").onclick = () => {
 function recordDecision(text) {
   el("events").append(element("li", text));
 }
+function drawEvidence() {
+  const sources = new Map();
+  const register = (item, source) => {
+    const line = listItemText("☐ ", item);
+    if (!sources.has(line)) sources.set(line, []);
+    sources.get(line).push(source);
+  };
+  for (const f of analysis.findings) {
+    for (const item of f.items) register(item, f);
+  }
+  for (const entry of analysis.approvals) {
+    for (const item of entry.items) register(item, entry);
+  }
+  const lines = el("checklist").value.split(/\n(?!  \S)/).filter(line => line.trim());
+  const counts = new Map();
+  for (const line of lines) counts.set(line, (counts.get(line) || 0) + 1);
+  const list = el("taskSources");
+  list.replaceChildren();
+  let linked = 0;
+  for (const line of lines) if (counts.get(line) === 1 && sources.has(line)) linked++;
+  function appendTask(line) {
+    const matches = sources.get(line) || [];
+    const duplicate = counts.get(line) > 1;
+    const row = element("div", undefined, "task-source");
+    row.append(element("strong", line.replace(/^☐ /,"")));
+    if (!matches.length || duplicate) {
+      row.classList.add("unlinked");
+      row.append(element("span", duplicate ? "Duplicate · check wording" : "No exact match · check with client"));
+    } else {
+      for (const source of matches) {
+        const detail = element("details");
+        const label = source.id === undefined ? source.label : source.draftOrder ? "Source correction"
+          : source.label === "Selected launch option" ? "Selected option" : "Original request";
+        detail.append(element("summary", label));
+        if (source.context) detail.append(element("p",source.context,"note"));
+        if (label === "Selected option") {
+          const decision = analysis.conditional.find(d => d.findings.includes(source));
+          if (decision) detail.append(element("p","If " + decision.condition,"note"));
+        }
+        detail.append(element("blockquote",source.quote));
+        if (source.id !== undefined) {
+          const jump = element("button","Show in request","link");
+          jump.onclick = () => showSource(source,jump);
+          detail.append(jump);
+        }
+        row.append(detail);
+      }
+    }
+    list.append(row);
+  }
+  let cursor = 0;
+  const more = element("button", "Show more tasks", "secondary");
+  function showBatch() {
+    more.remove();
+    const batch = lines.slice(cursor, cursor + 12);
+    batch.forEach(appendTask);
+    cursor += batch.length;
+    if (cursor < lines.length) {
+      more.textContent = "Show more tasks (" + (lines.length - cursor) + " remaining)";
+      list.append(more);
+    }
+  }
+  more.onclick = () => {
+    const first = cursor;
+    showBatch();
+    const row = list.children[first];
+    row.tabIndex = -1;
+    row.focus();
+  };
+  showBatch();
+  el("evidenceCount").textContent = linked + " of " + lines.length + " matched";
+  el("evidenceHint").textContent = !lines.length ? "Add a confirmed deliverable to see its source."
+    : "Expand a match to check the wording. Matching text alone doesn’t prove client approval.";
+}
 function refreshDraft() {
   if (!analysis) return;
   if (!el("sourceCorrection").hidden) previewCorrection();
+  drawEvidence();
   const checks = el("checks");
   checks.replaceChildren();
   const add = (title, status, ok) => {
@@ -833,6 +917,8 @@ function drawComparison() {
     const after = insertBriefLine(before, items.map(item => "Approved addition — " + item).join("\n"), false);
     const next = items.reduce((draft,item) => addChecklist(draft, "☐ " + item), current);
     latestReply = {followup:message, brief:textPatch(before,after), checklist:textPatch(current,next), removals:[]};
+    latestReply.evidence = {items, label:"Approved follow-up", quote:message};
+    analysis.approvals.push(latestReply.evidence);
     el("brief").value = after;
     el("checklist").value = next;
     el("lastReply").textContent = "Approved additions — " + items.join(", ");
