@@ -22,6 +22,8 @@ async function check() {
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     await page.goto(reviewUrl);
+    assert.equal(await page.locator(".panels").evaluate(node => getComputedStyle(node).display), "grid", "Review stylesheet must be applied");
+    assert.equal(await page.locator("#printSheet").evaluate(node => getComputedStyle(node).display), "none");
     if (localFile) {
       assert.equal(await page.evaluate(() => navigator.onLine), false);
       assert.ok(await page.locator('link[rel="stylesheet"]').evaluate(link => Boolean(link.sheet)));
