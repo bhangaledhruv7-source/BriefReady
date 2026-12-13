@@ -2,13 +2,25 @@
 
 [Open the live BriefReady project](https://bhangaledhruv7-source.github.io/BriefReady/) · [Read the final Round 3 report](BriefReady_Round_3.pdf) · [Read the Round 2 project PDF](BriefReady_Round_2.pdf)
 
-The live demo serves the tested Round 2 release. To run the same app offline, open `dist/index.html` from this checkout.
+## Round 3 judge walkthrough
+
+Open `dist/index.html` in a fresh tab and choose **Try final-round example**. No account, installation or server is needed. If the hosted version only fills the request, choose **Review request** and follow the manual controls below.
+
+1. **Correct the source.** Choose **Select map phrase**, or select “browse the stall map” in Reviewed source and click **Use selected text**. Choose **Confirmed launch deliverable** and **Save finding**. Check that the highlighted text appears in both the brief and checklist.
+2. **Decide what ships.** Under **Conditional scope decisions**, choose **Otherwise: use an email link**. The booking form stays out of the checklist. In this checkout, switch branches and check that the map remains.
+3. **Preview and undo.** Add your own note to the brief. Choose **Review date** or **Record a launch date change** and preview “Launch on 11 March.” The brief still says 8 March. Choose **Approve reply**, then **Undo last reply**. The original date and your note remain, and the reply returns to draft.
+
+### Try a new request
+
+Paste “Build a contact page. Add a blog. Only if funded.” and review it. The checklist should contain only the contact page. The blog stays open for clarification. Under **Compare a new client message with this checklist**, try “Add a contact page and a gallery.” Only the gallery should be available for approval. **Print / Save PDF** includes the editable brief, checklist and shortlisted questions. The decision history stays in this tab.
+
+## Run locally
 
 BriefReady helps freelancers review one English-language web project request before quoting. Open `dist/index.html` directly in a browser, paste a request, and choose **Review request**. **Try café example** fills the input with the proposal’s demonstration case.
 
 To review a downloaded source ZIP offline, extract the whole archive and open `dist/index.html` from the extracted folder. The stylesheet and both scripts load from that folder. No install or local server is needed to use the product.
 
-The review limit is 16,000 characters. The Round 2 release keeps a longer paste editable so you can choose what to trim. An existing draft stays available to copy while you shorten the next request.
+The review limit is 16,000 characters. BriefReady keeps a longer paste editable so you can choose what to trim. An existing draft stays available to copy while you shorten the next request.
 
 ## Using the review
 
@@ -20,9 +32,9 @@ Edit the brief, checklist or questions directly. Copy the full brief or up to th
 
 The shortlist gives different open decisions a turn before showing a second question about the same topic. When you approve a reply, the next question on that topic can move into the shortlist.
 
-For a plain-text email reply with an English “On … wrote:” header, the Round 2 release keeps subsequent lines beginning with `>` visible in the original message and leaves them out of the brief. It still reviews unquoted inline replies. For other thread formats, paste the current request on its own.
+For a plain-text email reply with an English “On … wrote:” header, BriefReady keeps subsequent lines beginning with `>` visible in the original message and leaves them out of the brief. It still reviews unquoted inline replies. For other thread formats, paste the current request on its own.
 
-If the browser blocks automatic copying, the Round 2 release selects the requested text beside the copy button. Use the browser’s Copy command or press Ctrl+C or Command+C.
+If the browser blocks automatic copying, BriefReady selects the requested text beside the copy button. Use the browser’s Copy command or press Ctrl+C or Command+C.
 
 If you change the pasted message, the copy buttons identify the previous review. You can still copy your edited draft. Choose **Review request** and confirm to replace it with a review of the changed message.
 
@@ -38,11 +50,15 @@ The proposal also placed manual finding creation in the first build. Round 2 let
 
 ## Verification
 
-The 8 December release passed 25 rule tests. Explicit exclusions, approval conditions and withdrawals that repeat the feature name stay off the checklist in the tested cases. A pronoun-only correction such as “Actually, skip it” can still leave an earlier feature in scope.
+The local Round 3 build passed **35 Node tests**. Two parameterized tests include 60 synthetic follow-ups and 160 variations of conditions stated after a request. The separate six-request audit found all nine labelled deliverable phrases and no labelled exclusions. These results measure development examples. Independent accuracy and usability studies are pending.
+
+The offline Edge suite checks the guided example at 360 px, follow-up approval and PDF generation at 375 px, keyboard navigation, repeated phrases, ambiguous edits and undo. The tests also cover an immediate withdrawal such as “Build a gallery. Actually, skip it.”
+
+**Limits.** The reviewer handles explicit adjacent and inline English If/Otherwise branches. Nested conditions, ambiguous references and paraphrases need manual review. Checklist comparisons use wording. Undo applies only to the latest approval and stops if the affected text cannot be identified safely.
 
 “I can send the photos” leaves content delivery open and generates a supplier question. “The client will supply the images” records a commitment and links it to the client's wording.
 
-In the Round 2 release, “For launch we need a venue map and a speaker directory” produces two checklist items. Both trace to the client's wording, and the launch date stays open.
+“For launch we need a venue map and a speaker directory” produces two checklist items. Both trace to the client's wording, and the launch date stays open.
 
 Run `node tests/coverage-audit.cjs` to see missed and excluded checklist phrases for six synthetic development requests. The audit counts phrase matches and prints each checklist for inspection. Independent accuracy and user outcomes require separate evaluation.
 
@@ -53,22 +69,6 @@ Automated rule checks cover the café example and additional client wording. “
 Run `node --test tests/review.test.cjs` for the rule checks. With Playwright and Chromium installed, run `node tests/browser.cjs` for the end-to-end check. Set `BROWSER_PATH` to use a local Chromium-based browser, or `REVIEW_URL` to exercise a hosted deployment. Automated checks are distinct from the planned independent labelling and user trials.
 
 For a local file, the browser check disables networking before opening the page and checks for HTTP or HTTPS requests throughout the workflow. The candidate passed from a fresh extraction of its Git source archive, including source highlighting, client approval, editing and copying.
-
-## Round 3 judge walkthrough
-
-On the [live project](https://bhangaledhruv7-source.github.io/BriefReady/), click **Try final-round example** and **Review request**. The walkthrough links to each action and shows the result as you go. The workspace needs no account. Start with a fresh tab to repeat the example.
-
-1. **Correct a finding at its source.** In Reviewed source, select “browse the stall map”, then choose **Use selected text**, **Confirmed launch deliverable**, and **Save finding**. The exact phrase is highlighted and enters the editable brief and checklist. **Correct finding** also lets you reclassify an existing finding by keyboard.
-2. **Resolve conditional scope.** Open **Resolve conditional scope** and select **Otherwise: use an email link**. Both branches belong to one decision, and only the email option enters the checklist.
-3. **Preview and undo a client reply.** Type a separate note in the editable brief. On the confirmed launch date finding choose **Record a launch date change**, enter “Launch on 11 March.”, and inspect the preview. It flags the conflict with 8 March. Approve and then choose **Undo last reply**. The original date and unrelated note remain, and the reply returns to draft.
-
-The rules also catch the Round 2 example “Build a gallery. Actually, skip it.” when an immediate correction has one clear preceding launch item.
-
-### Round 3 verification and limits
-
-The rule tests exercise conditional grouping and single-item withdrawals alongside the Round 2 coverage. The Edge suite exercises all three walkthroughs together and verifies the generated brief, original source offsets, shortlist, clipboard, and phone-width navigation. Tests use synthetic input.
-
-Conditional grouping supports adjacent English “If …, [action]. Otherwise [action]” clauses. More complex dependencies need manual review. Undo covers the latest approved reply in the current tab. If the same generated text was edited, the app asks the reviewer to restore it before undoing. Refreshing clears the workspace. Independent usability and accuracy studies are still pending.
 
 ## Attribution
 

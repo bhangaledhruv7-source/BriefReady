@@ -1,6 +1,70 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const {review} = require("../dist/review.js");
+const {review, definiteReplyDate, compareScope} = require("../dist/review.js");
+
+test("source dates reject impossible days and retain explicit years when comparing schedules", () => {
+  const schedule = s => review(s).findings.filter(f => f.field === "schedule");
+  for (const value of ["31 April", "2027-02-29", "11–15 March", "March", "29 February 2100"]) {
+    assert.equal(schedule("Launch on " + value + ".")[0].status, "Unclear", value);
+  }
+  assert.deepEqual(schedule("Launch on 8 March 2027. Launch on 8 March 2028.").map(f => f.status), ["Unclear","Unclear"]);
+  assert.deepEqual(schedule("Launch on 8 March 2027. Launch on March 8, 2027.").map(f => f.status), ["Confirmed","Confirmed"]);
+});
+
+test("a trailing condition protects just its adjacent request in both review paths", () => {
+  for (const noun of ["a blog","a directory","a newsletter","a dashboard","a calendar","a gallery","a venue map","a booking form","a logo","a login"]) {
+    for (const qualifier of ["Only if funded.", "Subject to approval.", "That is optional.", "It's tentative.", "Pending final approval.", "But only if the sponsor agrees.", "This is optional.", "Optional."]) {
+      for (const separator of [" ", "\n"]) {
+        const target = "Add " + noun + "." + separator + qualifier;
+        const text = "Build a contact page. " + target;
+        const result = review(text);
+        assert.deepEqual(result.items, ["Build a contact page"], text);
+        const found = result.findings.find(f => f.quote === target);
+        assert.equal(found?.status, "Unclear", text);
+        assert.equal(text.slice(found.start,found.end), target);
+        assert.deepEqual(compareScope(text, "").filter(row => row.kind === "new").map(row => row.text), ["a contact page"], text);
+      }
+    }
+  }
+});
+
+test("a checklist entry can already cover two explicitly named deliverables", () => {
+  const checklist = "☐ Build a booking form and a gallery";
+  assert.deepEqual(compareScope("Add a booking form and a gallery.",checklist).map(row => row.kind), ["existing","existing"]);
+  assert.equal(compareScope("Add a photo gallery.",checklist)[0].kind,"new");
+});
+
+test("a mixed follow-up distinguishes existing, possible and uncertain work", () => {
+  assert.deepEqual(compareScope("Can you also add online payments and a customer dashboard? Maybe add a blog.", "☐ Add online payments"), [
+    {kind:"existing",text:"online payments"}, {kind:"new",text:"a customer dashboard"}, {kind:"review",text:"Maybe add a blog."}
+  ]);
+  assert.deepEqual(compareScope("Add a gallery. Include the gallery.", ""), [{kind:"new",text:"a gallery"}]);
+});
+
+test("60 synthetic follow-ups across ten feature phrases and six request patterns", () => {
+  for (const item of ["a calendar","online payments","a gallery","a booking form","a newsletter","a login","a dashboard","a blog","a venue map","a PDF download"]) {
+    for (const [message,checklist,expected] of [
+      ["Please include " + item + ".", "", "new"],
+      ["Can you also add " + item + "?", "☐ Build " + item, "existing"],
+      ["Add " + item + " if funding clears.", "", "review"],
+      ["Add " + item + ". Actually, skip it.", "", "review"],
+      ["Add " + item + " pending approval.", "", "review"],
+      ["Remove " + item + ".", "☐ Add " + item, "review"]
+    ]) {
+      const results = compareScope(message, checklist);
+      assert.ok(results.length && results.every(row => row.kind === expected), message);
+    }
+  }
+});
+
+test("launch changes reject impossible dates and partial ranges", () => {
+  for (const date of ["31 April", "29 February 2027", "February 30", "2027-02-31", "31/04/27", "11–15 March", "March 11 through 15", "29 Feb 2100"]) {
+    assert.equal(definiteReplyDate("Publish the portfolio on " + date + "."), undefined, date);
+  }
+  for (const date of ["29 February 2028", "February 29, 2000", "2028-02-29", "30/04/27", "04/30/27", "1st May", "Friday"]) {
+    assert.equal(definiteReplyDate("Publish the portfolio on " + date + "."), date);
+  }
+});
 
 test("café scope, unresolved PDF supplier and ranked questions", () => {
   const result = review("We need a café menu page with a PDF download. Use our existing logo. I’ll send the menu text by 10 January. Maybe add online ordering. Make it modern and launch ASAP.");
@@ -261,4 +325,17 @@ test("approval gates and informal exclusions do not become launch commitments", 
   assert.deepEqual(review("Add a blog. Scratch the blog.").items, []);
   assert.deepEqual(review("Build a gallery by 8 March. Add a booking form after the gallery opens.").items,
     ["Build a gallery by 8 March", "Add a booking form after the gallery opens"]);
+});
+
+test("inline conditional choices retain exact evidence and avoid treating questions as scope", () => {
+  const source = "If funding clears, build a booking page, otherwise add a contact form. Build a gallery.";
+  const result = review(source);
+  assert.deepEqual(result.items, ["Build a gallery"]);
+  assert.equal(result.conditional.length, 1);
+  const [decision] = result.conditional;
+  assert.deepEqual(decision.options, ["build a booking page", "add a contact form"]);
+  assert.deepEqual(decision.findings.map(f => source.slice(f.start, f.end)), [
+    "If funding clears, build a booking page", "otherwise add a contact form."
+  ]);
+  assert.equal(review("If funding clears, build a booking page, otherwise add a contact form?").conditional.length, 0);
 });
