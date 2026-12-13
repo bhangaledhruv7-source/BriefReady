@@ -16,6 +16,10 @@ After the walkthrough, add “☐ Custom analytics” on its own line in the che
 
 The comparison uses exact checklist wording, including the checkbox. It also links tasks added through approved replies and follow-ups. Duplicate lines and unmatched text need manual review. A match does not establish client consent. These review notes stay out of the client PDF.
 
+### Check for omitted work
+
+Delete the map line from the checklist after the guided review. Open **1 task missing or reworded** and choose **Restore task**. The original wording comes back and the other entries stay intact. If you deliberately reworded a task, compare it before restoring to avoid adding it twice.
+
 ### Try a new request
 
 Paste “Build a contact page. Add a blog. Only if funded.” and review it. The checklist should contain only the contact page. The blog stays open for clarification. Under **Compare a new client message with this checklist**, try “Add a contact page and a gallery.” Only the gallery should be available for approval. **Print / Save PDF** includes the editable brief, checklist and shortlisted questions. The decision history stays in this tab.

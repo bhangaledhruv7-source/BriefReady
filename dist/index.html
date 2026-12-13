@@ -73,6 +73,11 @@
       <section id="evidencePanel" aria-labelledby="evidenceTitle">
         <div class="section-head"><h3 id="evidenceTitle" tabindex="-1">Where did each task come from?</h3><span id="evidenceCount"></span></div>
         <p class="note" id="evidenceHint"></p>
+        <details id="missingTasks" hidden>
+          <summary></summary>
+          <p class="note">These exact lines no longer appear. If you rewrote a task, check your wording before restoring it. Restoring adds a line and keeps your edits.</p>
+          <div id="missingRows"></div>
+        </details>
         <div id="taskSources"></div>
       </section>
       <details id="followup" class="review-tool">

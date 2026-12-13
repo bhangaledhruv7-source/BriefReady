@@ -798,6 +798,32 @@ function drawEvidence() {
   const lines = el("checklist").value.split(/\n(?!  \S)/).filter(line => line.trim());
   const counts = new Map();
   for (const line of lines) counts.set(line, (counts.get(line) || 0) + 1);
+  const absent = [...sources.keys()].filter(line => !counts.has(line));
+  const missing = el("missingTasks");
+  missing.hidden = !absent.length;
+  if (missing.hidden) missing.open = false;
+  missing.querySelector("summary").textContent = absent.length + (absent.length === 1 ? " task missing" : " tasks missing") + " or reworded";
+  const missingRows = el("missingRows");
+  missingRows.replaceChildren();
+  function showMissing() {
+    if ((!missing.open && absent.length > 12) || missingRows.childElementCount) return;
+    for (const line of absent) {
+      const row = element("div",undefined,"missing-row");
+      const restore = element("button","Restore task","secondary");
+      row.append(element("strong",line.slice(2)),restore);
+      restore.onclick = () => {
+        const checklist = el("checklist");
+        checklist.value = addChecklist(checklist.value,line);
+        recordDecision("Restored checklist entry — " + line.slice(2));
+        refreshDraft();
+        (missing.hidden ? el("evidenceTitle") : missing.querySelector("summary")).focus();
+        notify("Task restored. Your other checklist entries are unchanged.");
+      };
+      missingRows.append(row);
+    }
+  }
+  missing.ontoggle = showMissing;
+  showMissing();
   const list = el("taskSources");
   list.replaceChildren();
   let linked = 0;
@@ -852,14 +878,18 @@ function drawEvidence() {
     row.focus();
   };
   showBatch();
-  el("evidenceCount").textContent = linked + " of " + lines.length + " matched";
-  el("evidenceHint").textContent = !lines.length ? "Add a confirmed deliverable to see its source."
+  el("evidenceCount").textContent = absent.length
+    ? [linked + " matched", lines.length > linked ? (lines.length - linked) + " to check" : "", absent.length + " missing"].filter(Boolean).join(" · ")
+    : linked + " of " + lines.length + " matched";
+  el("evidenceCount").classList.toggle("needs-check", Boolean(absent.length || linked < lines.length));
+  el("evidenceHint").textContent = !lines.length && !absent.length ? "Add a confirmed deliverable to see its source."
     : "Expand a match to check the wording. Matching text alone doesn’t prove client approval.";
+  return {count: lines.length, missingCount:absent.length};
 }
 function refreshDraft() {
   if (!analysis) return;
   if (!el("sourceCorrection").hidden) previewCorrection();
-  drawEvidence();
+  const {count, missingCount} = drawEvidence();
   const checks = el("checks");
   checks.replaceChildren();
   const add = (title, status, ok) => {
@@ -867,8 +897,7 @@ function refreshDraft() {
     item.append(element("strong", title), element("span", status));
     checks.append(item);
   };
-  const count = el("checklist").value.split("\n").filter(line => /[\p{L}\p{N}]/u.test(line)).length;
-  add("Deliverables", count ? count + " listed" : "None listed", count);
+  add("Deliverables", missingCount ? missingCount + " missing or edited" : count ? count + " listed" : "None listed", count && !missingCount);
   for (const [field,title] of Object.entries({schedule:"Launch date",budget:"Budget",content:"Content",approval:"Sign-off"})) {
     const facts = analysis.findings.filter(f => f.field === field);
     const open = facts.some(f => !f.reply && f.status !== "Confirmed");

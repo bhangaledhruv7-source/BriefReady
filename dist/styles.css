@@ -75,6 +75,11 @@ textarea::placeholder { color: var(--muted); }
 #evidenceTitle { font:1.55rem/1.2 var(--display); }
 #evidenceCount { background:var(--dark); color:var(--sheet); border-radius:20px; font-size:.88rem; padding:4px 12px; font-weight:600; }
 #taskSources:not(:empty) { margin-top: 16px; }
+#evidenceCount.needs-check { background:#804114; }
+#missingTasks { margin-top:14px; background:#fff4dc; border-left:3px solid var(--focus); padding:12px 16px; }
+#missingTasks summary { color:#804114; }
+.missing-row { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:10px; border-top:1px solid #dac6a6; margin-top:12px; padding-top:12px; overflow-wrap:anywhere; }
+.missing-row strong { flex:1 1 140px; min-width:0; }
 .task-source { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); padding:12px 16px; background:var(--sheet); overflow-wrap:anywhere; gap:6px 20px; border-left:3px solid var(--leaf); }
 .task-source + .task-source { margin-top:6px; }
 .task-source details { grid-column:2; }
