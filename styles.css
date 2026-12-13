@@ -102,6 +102,21 @@ textarea::placeholder { color: var(--muted); }
 .source { background: var(--sheet); border: 1px solid var(--rule); padding: 16px; margin-top: 8px; }
 mark { color: var(--ink); background: var(--mark); scroll-margin-block-start: 16px; }
 .output { margin-top: 40px; }
+#revisionPanel { margin-bottom: 20px; padding: clamp(14px,2vw,24px); background: var(--sheet); border: 1px solid var(--rule); border-top: 3px solid var(--dark); }
+#revisionPanel .section-head { margin: 0; }
+#revisionHeading { font: 1.65rem/1.2 var(--display); }
+#revisionLines { margin: 18px 0; }
+#revisionLines h4 { margin: 16px 0 6px; }
+.revision-columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.revision-columns > div { border-left: 3px solid var(--focus); padding: 12px 16px; background: #fff2dc; overflow-wrap: anywhere; }
+.revision-columns > div + div { border-color: var(--leaf); background: var(--moss); }
+.revision-columns ul { padding: 0; margin: 6px 0 0; list-style: none; max-height: 17rem; overflow: auto; }
+.revision-columns li { padding: 6px 0; }
+.revision-columns li + li { border-top: 1px solid #203b2b30; }
+@media (max-width: 620px) {
+  .revision-columns { grid-template-columns: minmax(0,1fr); }
+  #guideNav:has(#guideCompare:not([hidden])) a { display: none; }
+}
 .outputs { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; margin-bottom: 32px; }
 .question details label, .question .secondary { margin-top: 12px; }
 input[type="checkbox"] { accent-color: var(--leaf); }
