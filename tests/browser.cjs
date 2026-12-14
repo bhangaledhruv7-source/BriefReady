@@ -1348,6 +1348,38 @@ async function check() {
     assert.equal(await requestInput.inputValue(),personalRequest);
     assert.equal(await draft.inputValue(),personalDraft);
     console.log("Passed isolated walkthrough launch and original draft preservation.");
+    await page.reload();
+    await requestInput.fill("Build a directory. Visitors can explore the venue. If funding clears, add a booking form. Otherwise use a contact link. Launch on 9 August.");
+    await page.locator("#review").click();
+    assert.equal(await tasks.inputValue(),"☐ Build a directory");
+    await page.locator("#source").evaluate(source => {
+      const phrase = "explore the venue";
+      const start = source.textContent.indexOf(phrase);
+      getSelection().setBaseAndExtent(source.firstChild,start,source.firstChild,start+phrase.length);
+    });
+    await page.locator("#correctSelection").click();
+    await page.locator("#correctionType").selectOption("deliverable");
+    await page.getByRole("button",{name:"Save finding"}).click();
+    assert.equal(await page.locator("#source mark").innerText(),"explore the venue");
+    const venueTasks = "☐ Build a directory\n☐ explore the venue";
+    assert.equal(await tasks.inputValue(),venueTasks);
+    const contactChoice = page.getByRole("button",{name:"Otherwise: use a contact link"});
+    await contactChoice.click();
+    await page.getByRole("button",{name:"Reopen decision"}).click();
+    assert.equal(await tasks.inputValue(),venueTasks);
+    await contactChoice.click();
+    const venueDraft = await draft.inputValue() + "\nKeep the venue logo.";
+    await draft.fill(venueDraft);
+    await page.getByRole("button",{name:"Record a launch date change"}).click();
+    await dateAnswer.fill("Launch on 12 August.");
+    assert.match(await page.locator(".reply-preview:visible").innerText(),/9 August → 12 August/);
+    assert.equal(await draft.inputValue(),venueDraft);
+    await page.locator("details[open]").getByRole("button",{name:"Approve reply"}).click();
+    assert.match(await draft.inputValue(),/Launch on 12 August/);
+    await page.locator("#undoReply").click();
+    assert.equal(await draft.inputValue(),venueDraft);
+    assert.equal(await tasks.inputValue(),venueTasks + "\n☐ use a contact link");
+    console.log("Passed the unaided directory walkthrough with all three commitments.");
     assert.deepEqual(errors, []);
     if (localFile) {
       assert.deepEqual(remoteRequests, []);

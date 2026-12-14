@@ -12,6 +12,16 @@
 2. **Decide what ships.** Under **Conditional scope decisions**, choose **Otherwise: use an email link**. The booking form stays out of the checklist. Choose **Reopen decision** to return both options to the open decisions section. The map stays on the checklist. Choose the email link again to continue.
 3. **Preview and undo.** Add your own note to the brief. Choose **Review date** or **Record a launch date change** and preview “Launch on 11 March.” The brief still says 8 March. Choose **Approve reply**, then **Undo last reply**. The original date and your note remain, and the reply returns to draft.
 
+### Try all three steps without the guide
+
+Paste this into a fresh [workspace](https://bhangaledhruv7-source.github.io/BriefReady/) and choose **Review request**.
+
+> Build a directory. Visitors can explore the venue. If funding clears, add a booking form. Otherwise use a contact link. Launch on 9 August.
+
+1. The directory starts as the only checklist item. Select “explore the venue” in **Reviewed source**, choose **Use selected text**, select **Confirmed launch deliverable** and save.
+2. Choose the contact link, reopen the decision and choose the link again. The checklist should now contain the directory, venue exploration and contact link.
+3. Add “Keep the venue logo.” to the brief. Choose **Record a launch date change** and enter “Launch on 12 August.” Check that the preview shows 9 August changing to 12 August. Approve and undo. The brief should show 9 August again, with the logo note and all three tasks intact.
+
 ### Compare the first draft with your decisions
 
 After approving the new date, choose **See changes** in the guide. Compare 8 March with 11 March, then choose **Undo date change**. Both dates disappear from the comparison because the current date matches the first draft again. Your own note, the map and the selected fallback remain.
