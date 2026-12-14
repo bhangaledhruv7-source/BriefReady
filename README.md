@@ -6,7 +6,7 @@
 
 **Try a wording change first.** In Scope preview, switch from **Maybe** to **Add** to **Skip**. Watch the blog enter and leave the checklist. Select the launch date to see why it belongs in the brief. Paste your own request to use the same preview locally. It shows up to six phrases and four tasks for messages up to 1,500 characters. The full review accepts 16,000.
 
-Open `dist/index.html` in a fresh tab and choose **Try final-round example**. No account, installation or server is needed. If the hosted version only fills the request, choose **Review request** and follow the manual controls below.
+[Start the three-step walkthrough](https://bhangaledhruv7-source.github.io/BriefReady/?demo=round3) or open `dist/index.html` offline and choose **Try final-round example**. If you already have a draft, use **Final-round example in a new tab** to keep your edits. No account, installation or server is needed.
 
 1. **Correct the source.** Choose **Select map phrase**, or select “browse the stall map” in Reviewed source and click **Use selected text**. Choose **Confirmed launch deliverable** and **Save finding**. Check that the highlighted text appears in both the brief and checklist.
 2. **Decide what ships.** Under **Conditional scope decisions**, choose **Otherwise: use an email link**. The booking form stays out of the checklist. In this checkout, switch branches and check that the map remains.

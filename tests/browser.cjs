@@ -1132,6 +1132,28 @@ async function check() {
     await page.locator("#undoReply").click();
     assert.equal(await draft.inputValue(),firstDateDraft);
     console.log("Passed first launch-date clarification, validation and undo.");
+    await page.reload();
+    const personalRequest = "Build a wildlife photography portfolio.";
+    await requestInput.fill(personalRequest);
+    await page.locator("#review").click();
+    const personalDraft = await draft.inputValue() + "\nKeep my private edits.";
+    await draft.fill(personalDraft);
+    const [demo] = await Promise.all([
+      context.waitForEvent("page"),
+      page.locator("#freshDemo").click()
+    ]);
+    await demo.locator("#guideNext").waitFor({state:"visible",timeout:8000});
+    assert.equal(new URL(demo.url()).search,"?demo=round3");
+    assert.equal(await demo.evaluate(() => window.opener === null),true);
+    assert.equal(await demo.locator("#guideCount").textContent(),"0 of 3");
+    assert.doesNotMatch(await demo.locator("#brief").inputValue(),/wildlife|private edits/);
+    await demo.locator("#guideNext").click();
+    await demo.getByRole("button",{name:"Save finding"}).click();
+    assert.equal(await demo.locator("#guideCount").textContent(),"1 of 3");
+    await demo.close();
+    assert.equal(await requestInput.inputValue(),personalRequest);
+    assert.equal(await draft.inputValue(),personalDraft);
+    console.log("Passed isolated walkthrough launch and original draft preservation.");
     assert.deepEqual(errors, []);
     if (localFile) {
       assert.deepEqual(remoteRequests, []);
