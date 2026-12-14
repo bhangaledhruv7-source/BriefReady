@@ -592,6 +592,23 @@ async function check() {
     assert.equal(await page.locator("#sourceCorrection").isVisible(), false);
     assert.match(await page.locator("#notice").textContent(), /Select words in the reviewed request/);
     await page.reload();
+    await requestInput.fill("Build a gallery. Visitors can view the tour.");
+    await page.locator("#review").click();
+    const selectTour = () => page.locator("#source").evaluate(source => {
+      const start = source.textContent.indexOf("view the tour");
+      getSelection().setBaseAndExtent(source.firstChild,start+13,source.firstChild,start);
+    });
+    await selectTour();
+    await page.locator("#brief").click();
+    await page.locator("#correctSelection").click();
+    assert.equal(await page.locator("#sourceCorrection").isVisible(),false);
+    await page.locator("#correctSelection").focus();
+    await selectTour();
+    await page.keyboard.press("Enter");
+    assert.equal(await page.locator("#sourceCorrection").isVisible(),true);
+    assert.equal(await page.locator("#correctionQuote").textContent(),"view the tour");
+    console.log("Passed stale selection prevention and reverse keyboard selection.");
+    await page.reload();
     await page.setViewportSize({width:375, height:812});
     await page.locator("#request").fill("If funding clears, build a booking page, otherwise add a contact form.");
     await page.locator("#review").click();

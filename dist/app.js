@@ -6,7 +6,7 @@ const judgeSample = "Build a website. Visitors should be able to browse the stal
 let snapshot = "";
 let analysis;
 let timer;
-let selection;
+let pointerSelection;
 let correction;
 let latestReply;
 let demoDateRestored = false;
@@ -27,7 +27,7 @@ function confirmedLine(finding) {
   return finding.label + " — " + finding.quote.replace(/\s*\r?\n\s*/g, " ");
 }
 function showSource(finding, origin) {
-  selection = undefined;
+  pointerSelection = undefined;
   const source = el("source");
   const mark = element("mark", snapshot.slice(finding.start, finding.end));
   mark.tabIndex = -1;
@@ -115,17 +115,16 @@ function captureSelection() {
   const source = el("source");
   if (!selected.rangeCount || selected.isCollapsed) return;
   const range = selected.getRangeAt(0);
-  if (!source.contains(range.startContainer) || !source.contains(range.endContainer)) {
-    selection = undefined;
-    return;
-  }
+  if (!source.contains(range.startContainer) || !source.contains(range.endContainer)) return;
   const before = document.createRange();
   before.selectNodeContents(source);
   before.setEnd(range.startContainer, range.startOffset);
   const offset = before.toString().length;
   const text = range.toString();
   const trimmed = text.trim();
-  selection = trimmed ? {start:offset + text.indexOf(trimmed), end:offset + text.indexOf(trimmed) + trimmed.length} : undefined;
+  if (!trimmed) return;
+  const start = offset + text.indexOf(trimmed);
+  return {start, end:start + trimmed.length};
 }
 function openCorrection(span, finding) {
   correction = {span, finding};
@@ -667,7 +666,7 @@ function runReview() {
   if (analysis && raw === snapshot) { el("review-heading").focus(); notify("Review is up to date."); return; }
   if (analysis && !window.confirm("Replace the current review, including edits and replies, with a new draft?")) return;
   snapshot = raw;
-  selection = correction = latestReply = undefined;
+  pointerSelection = correction = latestReply = undefined;
   demoDateRestored = false;
   conditionalChecklistEntries.clear();
   el("sourceCorrection").hidden = true;
@@ -854,10 +853,16 @@ el("copyAll").onclick = event => {
   copy(sections.join("\n\n"), event.currentTarget);
 };
 
-document.addEventListener("selectionchange", captureSelection);
-el("source").onpointerdown = () => { selection = undefined; };
-el("correctSelection").onpointerdown = captureSelection;
-el("correctSelection").onclick = () => {
+// Capture before pointer focus can collapse the range. Keyboard activation reads
+// the current range instead of reusing a selection from an earlier interaction.
+el("correctSelection").onpointerdown = () => { pointerSelection = captureSelection(); };
+el("correctSelection").onpointercancel = () => { pointerSelection = undefined; };
+el("correctSelection").onclick = event => {
+  const span = event.detail ? pointerSelection : captureSelection();
+  pointerSelection = undefined;
+  correctSpan(span);
+};
+function correctSpan(selection) {
   if (!selection) { notify("Select words in the reviewed request first."); return; }
   const overlaps = analysis.findings.filter(f => selection.start < f.end && selection.end > f.start);
   if (overlaps.length > 1 || overlaps.some(f => f.reply || analysis.conditional.some(d => d.findings.includes(f)))) {
@@ -865,9 +870,9 @@ el("correctSelection").onclick = () => {
     return;
   }
   openCorrection(selection, overlaps[0]);
-};
+}
 el("cancelCorrection").onclick = () => {
-  selection = undefined;
+  pointerSelection = undefined;
   window.getSelection().removeAllRanges();
   el("sourceCorrection").hidden = true;
   el("correctSelection").focus();
@@ -922,8 +927,7 @@ function updateWalkthrough(counts) {
     : !sourceDone ? ["Select map phrase", () => {
       const phrase = "browse the stall map";
       const start = snapshot.indexOf(phrase);
-      selection = {start, end:start + phrase.length};
-      el("correctSelection").click();
+      correctSpan({start, end:start + phrase.length});
       if (!el("sourceCorrection").hidden && el("correctionQuote").textContent === phrase) {
         el("correctionType").value = "deliverable";
         previewCorrection();
