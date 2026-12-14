@@ -241,13 +241,16 @@
       }
       const branch = /^if\s+([^,]+),\s*(.+)$/i.exec(first.quote);
       if (!branch) continue;
-      const inline = /,\s*(?=otherwise[,\s])/i.exec(branch[2]);
+      const inline = /,\s*(?=(?:otherwise|else)[,\s])/i.exec(branch[2]);
       if (!inline && (!second || !/^[;\s]*$/.test(source.slice(first.end, second.start)))) continue;
       const primary = inline ? branch[2].slice(0, inline.index).trimEnd() : branch[2];
       const alternative = inline ? branch[2].slice(inline.index + inline[0].length) : second.quote;
-      const fallback = /^otherwise[,\s]+(.+)$/i.exec(alternative);
-      if (!fallback || alternative.endsWith("?") || /\botherwise\b/i.test(fallback[1])) continue;
+      const fallback = /^(?:otherwise|else)[,\s]+(.+)$/i.exec(alternative);
+      if (!fallback || first.quote.includes("?") || alternative.includes("?") ||
+          /\b(?:otherwise|else)\b/i.test(fallback[1])) continue;
       const options = [primary, fallback[1]].map(text => text.replace(/[.!]$/, "").trim());
+      const normalized = options.map(text => text.toLowerCase().replace(/\s+/g, " "));
+      if (normalized[0] === normalized[1]) continue;
       if (!options.every(text => /^(?:add|include|build|create|use|provide|display|show|send|offer|accept|enable|switch to)\s+\S/i.test(text) &&
         !tentative(text) && !negative.test(text))) continue;
       if (inline) {
@@ -423,7 +426,7 @@
     }
     return rows;
   }
-  const api = {review, definiteReplyDate, compareScope, dateKey};
+  const api = {review, definiteReplyDate, compareScope, dateKey, mentionsDate: text => date.test(text)};
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.BriefReady = api;
 })();

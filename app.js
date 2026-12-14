@@ -40,6 +40,8 @@ function showSource(finding, origin) {
   mark.scrollIntoView({block: "start"});
 }
 function drawFindings() {
+  el("previewJump").hidden = true;
+  el("review-heading").textContent = "Findings";
   const list = el("findings");
   list.replaceChildren();
   el("total").textContent = analysis.findings.length + " findings";
@@ -396,7 +398,10 @@ function replyPlan(question, reply, include) {
   }
   const editedBrief = currentLines.join("\n");
   const nextBrief = existingDate >= 0 ? editedBrief : insertBriefLine(editedBrief, decision, false);
-  const needsDate = question.dateChange || question.relatedIds?.length > 0;
+  // A short answer can confirm a date in an edited question. If the reply
+  // supplies its own date, validate it even on the first clarification.
+  const needsDate = question.dateChange || question.relatedIds?.length > 0 ||
+    (resolved[0].field === "schedule" && BriefReady.mentionsDate(reply));
   const proposed = needsDate ? BriefReady.definiteReplyDate(reply) : undefined;
   const error = needsDate && !proposed ? "Enter one confirmed launch date, such as 11 March."
     : "";
@@ -720,7 +725,67 @@ async function copy(text, button) {
   }
   notify("Copied to clipboard.");
 }
+// Preview uses a separate review so exploring wording never edits an approved draft.
+let previewTimer;
+let variant = 0;
+function previewRequest() {
+  if (analysis) return;
+  const raw = el("request").value;
+  const example = !raw.trim();
+  el("previewJump").textContent = example ? "Try changing one word ↓" : "See scope preview ↓";
+  const long = raw.length > 1500;
+  const wording = ["Maybe add a blog.", "Add a blog.", "Skip the blog."];
+  const message = example ? "Build a gallery. " + wording[variant] + " Launch on 8 March." : raw;
+  const phrases = el("phrases");
+  phrases.replaceChildren();
+  el("variants").hidden = !example || long;
+  el("openPreview").hidden = long;
+  el("openPreview").textContent = example ? "Review this example →" : "Open full review →";
+  el("total").textContent = long ? "Long request" : example ? "Example" : "Your request";
+  el("preview").querySelector(".caption").hidden = long;
+  el("miniTasks").replaceChildren();
+  el("taskCount").textContent = "";
+  if (long) {
+    el("impact").textContent = raw.length > requestLimit ? "Shorten your request to review it." : "Select Review request to analyse the complete message.";
+    return;
+  }
+  const result = BriefReady.review(message);
+  const quotes = result.findings.filter(f => f.quote);
+  const visible = quotes.slice(0, 6);
+  function explain(f) {
+    phrases.querySelectorAll("button").forEach((button, i) =>
+      button.setAttribute("aria-pressed", String(visible[i] === f)));
+    const reason = f.items?.length ? "Included in the launch checklist."
+      : f.label === "Scope restriction or deferral" ? "Kept out of the launch checklist."
+      : f.status === "Unclear" ? "Ask the client before committing."
+      : "Recorded in the brief as a detail.";
+    el("impact").textContent = f.label + " · " + reason;
+  }
+  for (const f of visible) {
+    const button = element("button", f.quote, f.status === "Unclear" ? "uncertain" : f.items?.length ? "included" : "detail");
+    button.onclick = () => explain(f);
+    phrases.append(button, " ");
+  }
+  if (quotes.length > visible.length) phrases.append(element("p", "+" + (quotes.length - visible.length) + " more in full review", "note"));
+  if (visible.length) explain(visible[example ? 1 : 0]);
+  else el("impact").textContent = "No clear request found. Try adding a specific task.";
+  [...el("variants").children].forEach((button, i) => {
+    button.setAttribute("aria-pressed", String(i === variant));
+    button.onclick = () => { variant = i; previewRequest(); };
+  });
+  el("taskCount").textContent = "Launch checklist · " + result.items.length;
+  for (const item of result.items.slice(0, 4)) el("miniTasks").append(element("li", item));
+  if (result.items.length > 4) el("miniTasks").append(element("li", "+" + (result.items.length - 4) + " more in full review", "note"));
+  el("openPreview").onclick = () => {
+    if (el("request").value !== raw) return previewRequest();
+    if (example) el("request").value = message;
+    runReview();
+  };
+}
+previewRequest();
 function updateRequestState() {
+  clearTimeout(previewTimer);
+  if (!analysis) previewTimer = setTimeout(previewRequest, 180);
   const request = el("request");
   const raw = request.value;
   const overLimit = raw.length > requestLimit;
