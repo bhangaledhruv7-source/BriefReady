@@ -663,6 +663,16 @@ async function check() {
     assert.equal(await tasks.inputValue(),"☐ Build a portfolio");
     console.log("Passed multiple fallback clarification, exact evidence, approval and undo.");
     await page.reload();
+    const originalChoice = "If sponsors agree, add a booking form. Otherwise use an email link.";
+    await requestInput.fill("Build a portfolio. " + originalChoice + " Actually skip the booking form.");
+    await page.locator("#review").click();
+    assert.equal(await page.locator("#conditionalScope").isVisible(),false);
+    assert.match(await fallbackPrompt.locator("textarea").first().inputValue(),/Which launch option.*email link.*skip the booking form/);
+    await page.getByRole("button",{name:/Highlight source for Conditional scope revised/}).click();
+    assert.equal(await page.locator("#source mark").textContent(),originalChoice);
+    assert.equal(await tasks.inputValue(),"☐ Build a portfolio");
+    console.log("Passed withdrawal of an earlier conditional choice.");
+    await page.reload();
     await page.locator(".examples summary").click();
     await page.getByRole("button", {name:"Expanding scope"}).click();
     await page.locator("#review").click();

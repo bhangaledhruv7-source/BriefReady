@@ -325,6 +325,17 @@ test("conditional alternatives share one decision and stay out of generated scop
     assert.ok(!result.questions.some(q => q.id === finding.id));
   }
   assert.equal(review("If sponsors approve, add a booking form. Build a gallery. Otherwise use an email link.").conditional.length, 0);
+  for (const change of ["Skip the booking form.", "Don't add the booking form.", "Actually, omit the booking form."]) {
+    const revised = review(source + " " + change + " If ready, add a map. Otherwise use a link.");
+    assert.deepEqual(revised.conditional.map(d => d.options), [["add a map", "use a link"]]);
+    assert.deepEqual(revised.items, ["Build a gallery"]);
+    assert.ok(revised.questions[0].text.includes(change), change);
+    assert.equal(revised.findings[0].quote, source.split(" Build")[0]);
+  }
+  assert.equal(review(source + " Skip the blog.").conditional.length,1);
+  assert.equal(review(source + " Skip the booking form?").conditional.length,1);
+  assert.equal(review(source + " Do not use the email link.").conditional.length,0);
+  assert.equal(review("If funded, add a shop, otherwise add a gallery. Do not add the gallery.").conditional.length,0);
 });
 
 test("an immediate singular withdrawal removes the preceding item only", () => {
