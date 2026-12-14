@@ -14,7 +14,7 @@
 
 ### Try all three steps without the guide
 
-Paste this into a fresh [workspace](https://bhangaledhruv7-source.github.io/BriefReady/) and choose **Review request**.
+In a fresh [workspace](https://bhangaledhruv7-source.github.io/BriefReady/), open **Test a client scenario**, choose **Venue directory**, then **Review request**. You can also paste or edit the request yourself.
 
 > Build a directory. Visitors can explore the venue. If funding clears, add a booking form. Otherwise use a contact link. Launch on 9 August.
 

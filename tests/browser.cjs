@@ -1349,8 +1349,12 @@ async function check() {
     assert.equal(await draft.inputValue(),personalDraft);
     console.log("Passed isolated walkthrough launch and original draft preservation.");
     await page.reload();
-    await requestInput.fill("Build a directory. Visitors can explore the venue. If funding clears, add a booking form. Otherwise use a contact link. Launch on 9 August.");
+    await page.locator(".examples summary").click();
+    await page.getByRole("button",{name:"Venue directory"}).click();
+    assert.equal(await requestInput.inputValue(),"Build a directory. Visitors can explore the venue. If funding clears, add a booking form. Otherwise use a contact link. Launch on 9 August.");
+    assert.equal(await page.evaluate(() => document.activeElement.id),"review");
     await page.locator("#review").click();
+    assert.ok(await page.locator("#guideNav").isHidden());
     assert.equal(await tasks.inputValue(),"☐ Build a directory");
     await page.locator("#source").evaluate(source => {
       const phrase = "explore the venue";
