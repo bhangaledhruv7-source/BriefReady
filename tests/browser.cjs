@@ -164,6 +164,25 @@ async function check() {
     await page.locator("#copyAll").click();
     const multilineExport = await page.evaluate(async () => (await navigator.clipboard.readText()).replace(/\r\n/g, "\n"));
     assert.ok(multilineExport.includes("Deliverables checklist\n" + expectedChecklist + "\n\nQuestions for the client"));
+    await page.locator("#undoReply").click();
+    assert.equal(await page.locator("#checklist").inputValue(),manualChecklist);
+    const paragraphReply = "Build a booking form.\n\n  Keep the phone number below it.";
+    await bookingQuestion.getByLabel("Client’s reply").fill(paragraphReply);
+    await bookingQuestion.getByRole("checkbox").check();
+    await bookingQuestion.getByRole("button", {name:"Approve reply"}).click();
+    assert.equal(await page.locator("#evidenceCount").textContent(),"1 of 2 matched");
+    assert.ok(await page.locator("#missingTasks").isHidden());
+    const paragraphTask = "☐ Build a booking form.\n\n    Keep the phone number below it.";
+    assert.equal(await page.locator("#checklist").inputValue(),manualChecklist+paragraphTask);
+    await page.locator("#undoReply").click();
+    assert.equal(await page.locator("#checklist").inputValue(),manualChecklist);
+    await page.locator("#checklist").fill(paragraphTask);
+    await bookingQuestion.getByRole("button", {name:"Approve reply"}).click();
+    assert.equal(await page.locator("#checklist").inputValue(),paragraphTask);
+    assert.equal(await page.locator("#evidenceCount").textContent(),"1 of 1 matched");
+    await page.locator("#undoReply").click();
+    assert.equal(await page.locator("#checklist").inputValue(),paragraphTask);
+    console.log("Passed multi-paragraph evidence matching, duplicate prevention and exact undo.");
     await page.reload();
     const currentMessage = "Build a menu page. Launch on 10 May.";
     for (const boundary of ["---------- Forwarded message ---------", "-----Original Message-----", "Begin forwarded message:"]) {
