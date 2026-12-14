@@ -1420,6 +1420,11 @@ async function check() {
         assert.equal(await tasks.inputValue(),"");
         assert.match(await draft.inputValue(),/No confirmed details identified/);
         assert.match(firstQuestion,/community directory/);
+        const queue = page.locator("#questions > details");
+        await queue.locator("summary").click();
+        await queue.getByRole("button",{name:"Ask first"}).click();
+        assert.match(await page.locator(".question > textarea").first().inputValue(),/approve the work/);
+        assert.equal(await page.locator(".question > textarea").count(),3);
       } else {
         assert.doesNotMatch(firstQuestion,/community directory/);
         assert.doesNotMatch(await draft.inputValue(),/No confirmed details identified/);

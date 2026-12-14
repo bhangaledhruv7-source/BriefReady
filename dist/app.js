@@ -78,9 +78,8 @@ function drawFindings() {
             let q = analysis.questions.find(question => question.id === f.id);
             if (!q) {
               q = {id:f.id, text:"What is the revised launch date?", dateChange:true};
-              analysis.questions.unshift(q);
-              drawQuestions();
             }
+            if (!el("answer-" + q.id)) prioritizeQuestion(q);
             const answer = el("answer-" + q.id);
             answer.closest("details").open = true;
             answer.focus();
@@ -94,7 +93,11 @@ function drawFindings() {
     }
   }
 }
-function activeQuestions() {
+function prioritizeQuestion(question) {
+  analysis.questions = [question, ...analysis.questions.filter(q => q !== question)];
+  drawQuestions();
+}
+function rankedQuestions() {
   const firstByField = [];
   const followups = [];
   const seenFields = new Set();
@@ -105,7 +108,10 @@ function activeQuestions() {
     else firstByField.push(question);
     seenFields.add(field);
   }
-  return [...firstByField, ...followups].slice(0, 3);
+  return [...firstByField, ...followups];
+}
+function activeQuestions() {
+  return rankedQuestions().slice(0, 3);
 }
 function unresolvedLine(f) {
   return f.status + " · " + f.label + " — To be confirmed" + (f.quote ? " (“" + f.quote.replace(/\s*\r?\n\s*/g, " ") + "”)" : "");
@@ -718,7 +724,24 @@ function undoReply() {
 function drawQuestions() {
   const list = el("questions");
   list.replaceChildren();
-  const open = activeQuestions();
+  const ranked = rankedQuestions();
+  const open = ranked.slice(0, 3);
+  if (ranked.length > 3) {
+    const queue = element("details");
+    queue.append(element("summary", "Choose from " + (ranked.length - 3) + " more · only the top three are copied"));
+    for (const q of ranked.slice(3)) {
+      const row = element("div", undefined, "question-choice");
+      const move = element("button", "Ask first", "link");
+      move.onclick = () => {
+        prioritizeQuestion(q);
+        el("question-" + q.id).focus();
+      };
+      row.append(element("p", q.text.trim() || "Blank question", "quote"), move);
+      if (q.draft?.trim()) row.append(element("span", " · Reply drafted", "note"));
+      queue.append(row);
+    }
+    list.append(queue);
+  }
   updateQuestionCopyButton();
   if (!open.length) list.append(element("p", "All suggested questions have been answered."));
   for (const [index,q] of open.entries()) {
