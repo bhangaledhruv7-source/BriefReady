@@ -44,11 +44,12 @@ function drawFindings() {
   el("review-heading").textContent = "Findings";
   const list = el("findings");
   list.replaceChildren();
-  el("total").textContent = analysis.findings.length + " findings";
+  const visible = analysis.findings.filter(f => !f.coveredByCorrection);
+  el("total").textContent = visible.length + " findings";
   const groups = ["Confirmed","Unclear","Missing"];
   if (analysis.findings.some(f => f.reply)) groups.push("Resolved by client");
   for (const status of groups) {
-    const group = analysis.findings.filter(f => (f.reply ? "Resolved by client" : f.status) === status);
+    const group = visible.filter(f => (f.reply ? "Resolved by client" : f.status) === status);
     list.append(element("h3", status + " (" + group.length + ")", "group-title"));
     if (!group.length) list.append(element("p", "None identified.", "note"));
     for (const f of group) {
@@ -276,13 +277,21 @@ function saveCorrection(event) {
   checklist.value = plan.checklist;
   if (updated.status === "Unclear") {
     analysis.questions.push({id:updated.id,text:"What should we record for “" + quote + "”?"});
-  } else if (updated.items.length) {
-    for (const missing of analysis.findings.filter(f => f.field === "scope" && f.status === "Missing")) {
-      brief.value = brief.value.split("\n").filter(line => line !== unresolvedLine(missing)).join("\n");
+  }
+  // Keep the original missing-scope prompt and its edits until a client resolves it.
+  const missing = analysis.findings.find(f => f.field === "scope" && f.status === "Missing" && !f.reply);
+  if (missing) {
+    const covered = analysis.findings.some(f => f.items.length);
+    if (covered !== Boolean(missing.coveredByCorrection)) {
+      const line = unresolvedLine(missing);
+      const lines = brief.value.split("\n");
+      if (covered && lines.indexOf(line) >= 0 && lines.indexOf(line) === lines.lastIndexOf(line)) {
+        lines.splice(lines.indexOf(line), 1);
+      } else if (!covered && !lines.includes(line)) lines.push(line);
+      brief.value = lines.join("\n");
+      missing.coveredByCorrection = covered;
       const question = analysis.questions.find(q => q.id === missing.id);
-      if (question) question.closed = true;
-      missing.status = "Confirmed";
-      missing.label = "Launch scope clarified";
+      if (question) question.closed = covered;
     }
   }
   brief.value = insertBriefLine(brief.value, updated.status === "Confirmed" ? confirmedLine(updated) : unresolvedLine(updated), updated.status === "Unclear");
