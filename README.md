@@ -9,7 +9,7 @@
 [Start the three-step walkthrough](https://bhangaledhruv7-source.github.io/BriefReady/?demo=round3) or open `dist/index.html` offline and choose **Try final-round example**. If you already have a draft, use **Final-round example in a new tab** to keep your edits. No account, installation or server is needed.
 
 1. **Correct the source.** Choose **Select map phrase**, or select “browse the stall map” in Reviewed source and click **Use selected text**. Choose **Confirmed launch deliverable** and **Save finding**. Check that the highlighted text appears in both the brief and checklist.
-2. **Decide what ships.** Under **Conditional scope decisions**, choose **Otherwise: use an email link**. The booking form stays out of the checklist. In this checkout, switch branches and check that the map remains.
+2. **Decide what ships.** Under **Conditional scope decisions**, choose **Otherwise: use an email link**. The booking form stays out of the checklist. Choose **Reopen decision** to return both options to the open decisions section. The map stays on the checklist. Choose the email link again to continue.
 3. **Preview and undo.** Add your own note to the brief. Choose **Review date** or **Record a launch date change** and preview “Launch on 11 March.” The brief still says 8 March. Choose **Approve reply**, then **Undo last reply**. The original date and your note remain, and the reply returns to draft.
 
 ### Compare the first draft with your decisions
