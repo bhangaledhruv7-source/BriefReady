@@ -811,7 +811,7 @@ function runReview() {
   drawQuestions();
   drawConditions();
   refreshDraft();
-  (raw === judgeSample ? el("walkthroughHeading") : el("review-heading")).focus();
+  (raw === judgeSample ? el("guideNext") : el("review-heading")).focus();
   // Focus and the finding count announce the review. Keep the viewport
   // clear for the first action, especially on small screens.
   clearTimeout(timer);
