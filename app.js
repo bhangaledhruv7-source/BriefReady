@@ -143,8 +143,22 @@ function insertBriefLine(text, line, open) {
   else lines.splice(heading, 0, line, "");
   return lines.join("\n");
 }
+function checklistEntries(text) {
+  // A reply can contain paragraphs. Only join blank lines to a task when
+  // another indented continuation follows, keeping adjacent tasks separate.
+  const entries = [];
+  let blanks = 0;
+  for (const line of text.split("\n")) {
+    if (!line) { blanks++; continue; }
+    if (entries.length && line.startsWith("  ")) {
+      entries[entries.length - 1] += "\n".repeat(blanks + 1) + line;
+    } else entries.push(line);
+    blanks = 0;
+  }
+  return entries.filter(line => line.trim());
+}
 function addChecklist(text, item) {
-  if (text.split("\n").includes(item)) return text;
+  if (checklistEntries(text).includes(item)) return text;
   return text + (text && !text.endsWith("\n") ? "\n" : "") + item;
 }
 // Match each generated line to its finding in draft order. A corrected finding moves
@@ -1031,7 +1045,7 @@ function drawEvidence() {
   for (const entry of analysis.approvals) {
     for (const item of entry.items) register(item, entry);
   }
-  const lines = el("checklist").value.split(/\n(?!  \S)/).filter(line => line.trim());
+  const lines = checklistEntries(el("checklist").value);
   const counts = new Map();
   for (const line of lines) counts.set(line, (counts.get(line) || 0) + 1);
   const absent = [...sources.keys()].filter(line => !counts.has(line));
