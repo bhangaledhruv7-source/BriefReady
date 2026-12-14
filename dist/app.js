@@ -238,6 +238,7 @@ function correctionPlan() {
 }
 function previewCorrection() {
   const plan = correctionPlan();
+  if (snapshot === judgeSample) syncGuideAction();
   const box = el("correctionPreview");
   box.replaceChildren();
   if (plan.error) box.append(element("p", plan.error));
@@ -260,6 +261,7 @@ function saveCorrection(event) {
   const {span, finding, type, quote, alreadyClassified} = plan;
   if (alreadyClassified) {
     el("sourceCorrection").hidden = true;
+    if (snapshot === judgeSample) syncGuideAction();
     showSource(finding);
     notify("The finding already has this classification.");
     return;
@@ -903,11 +905,29 @@ el("cancelCorrection").onclick = () => {
   pointerSelection = undefined;
   window.getSelection().removeAllRanges();
   el("sourceCorrection").hidden = true;
+  if (snapshot === judgeSample) syncGuideAction();
   el("correctSelection").focus();
 };
 el("sourceCorrection").onsubmit = saveCorrection;
 el("undoReply").onclick = undoReply;
 
+let guideStep;
+function syncGuideAction() {
+  if (!guideStep) return;
+  let [label, action] = guideStep;
+  if (!el("sourceCorrection").hidden) {
+    const isMap = el("correctionQuote").textContent === "browse the stall map";
+    if (isMap && el("correctionType").value === "deliverable") {
+      label = "Save map task";
+      action = () => el("sourceCorrection").requestSubmit();
+    } else {
+      label = "Review finding";
+      action = () => el("correctionType").focus();
+    }
+  }
+  if (el("guideNext").textContent !== label) el("guideNext").textContent = label;
+  el("guideNext").onclick = action;
+}
 function updateWalkthrough(counts) {
   el("judgeWalkthrough").hidden = snapshot !== judgeSample;
   el("guideNav").hidden = snapshot !== judgeSample;
@@ -946,7 +966,7 @@ function updateWalkthrough(counts) {
   el("guideProgress").value = completed;
   setStatus("guideCount", completed + " of 3");
   el("guideCompare").hidden = completed < 3 && !changeApproved;
-  const [label, action] = changeApproved ? ["Undo date change", () => {
+  guideStep = changeApproved ? ["Undo date change", () => {
       undoReply();
       if (!latestReply && !el("revisionPanel").hidden) toggleComparison(true);
     }]
@@ -964,8 +984,7 @@ function updateWalkthrough(counts) {
     : !choice ? ["Choose scope", () => el("conditionalHeading").focus()]
     : !demoDateRestored ? ["Review date", () => el("guideReply").click()]
     : ["View brief", () => el("brief").focus()];
-  setStatus("guideNext", label);
-  el("guideNext").onclick = action;
+  syncGuideAction();
 }
 el("guideSource").onclick = () => el("source").focus();
 el("guideReply").onclick = () => {

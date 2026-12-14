@@ -1148,7 +1148,15 @@ async function check() {
     assert.equal(await demo.locator("#guideCount").textContent(),"0 of 3");
     assert.doesNotMatch(await demo.locator("#brief").inputValue(),/wildlife|private edits/);
     await demo.locator("#guideNext").click();
-    await demo.getByRole("button",{name:"Save finding"}).click();
+    assert.equal(await demo.locator("#guideNext").textContent(),"Save map task");
+    await demo.locator("#correctionType").selectOption("unclear");
+    await demo.getByRole("button",{name:"Review finding",exact:true}).click();
+    assert.equal(await demo.locator("#correctionType").inputValue(),"unclear");
+    assert.equal(await demo.locator("#checklist").inputValue(),"");
+    await demo.getByRole("button",{name:"Cancel",exact:true}).click();
+    await demo.getByRole("button",{name:"Select map phrase"}).click();
+    await demo.getByRole("button",{name:"Save map task"}).click();
+    assert.equal(await demo.locator("#checklist").inputValue(),"☐ browse the stall map");
     assert.equal(await demo.locator("#guideCount").textContent(),"1 of 3");
     await demo.close();
     assert.equal(await requestInput.inputValue(),personalRequest);
