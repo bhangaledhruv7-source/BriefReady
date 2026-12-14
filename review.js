@@ -371,9 +371,13 @@
     const matches = [...text.matchAll(new RegExp(date.source, "gi"))];
     if (matches.length !== 1) return undefined;
     const {0:value, index} = matches[0];
-    if (!/\d/.test(value)) return /^(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|next week)$/i.test(value) ? value : undefined;
+    // A launch window cannot safely replace the agreed date in a reply.
+    const prefix = text.slice(0, index);
     const suffix = text.slice(index + value.length);
-    if (/\d(?:st|nd|rd|th)?\s*(?:[-–—]|to|through)\s*$/i.test(text.slice(0,index)) ||
+    if (/\b(?:before|after|from|until|past|as early as|as late as)\s*$/i.test(prefix) ||
+        /\b(?:earliest|onwards?|at the (?:soonest|latest))\b/i.test(text)) return undefined;
+    if (!/\d/.test(value)) return /^(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|next week)$/i.test(value) ? value : undefined;
+    if (/\d(?:st|nd|rd|th)?\s*(?:[-–—]|to|through)\s*$/i.test(prefix) ||
         /^\s*(?:[-–—]|to|through)\s*\d/i.test(suffix)) return undefined;
     const numbers = value.match(/\d+/g).map(Number);
     if (/^\d{4}-/.test(value)) return validDay(numbers[2], numbers[1], numbers[0]) ? value : undefined;
