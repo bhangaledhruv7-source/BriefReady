@@ -393,6 +393,7 @@ function chooseScopeOption(decision, index) {
       }
       lines.splice(next ? positions.get(next) : lines.length, 0, ...decision.findings.map(unresolvedLine));
       decision.chosen = undefined;
+      decision.reopened = true;
       brief.value = lines.join("\n");
       checklist.value = items.join("\n");
       recordDecision("Reopened decision for “If " + decision.condition + "” — " + oldChoice);
@@ -423,6 +424,7 @@ function chooseScopeOption(decision, index) {
   selected.items = [option];
   recordDecision(decision.chosen ? "Switched from “" + decision.chosen + "” to “" + option + "”" : "Selected for launch — " + option);
   decision.chosen = option;
+  decision.reopened = false;
   if (!items.includes(nextItem)) conditionalChecklistEntries.add(option);
   checklist.value = addChecklist(items.join("\n"), nextItem);
   drawConditions(decision);
@@ -450,6 +452,10 @@ function drawConditions(focusDecision) {
       const reopen = element("button", "Reopen decision", "link");
       reopen.onclick = () => chooseScopeOption(decision, null);
       group.append(result, reopen);
+    } else if (decision.reopened) {
+      const result = element("p", "Decision reopened. Both options are back under Open decisions. Choose one when the client confirms.", "note");
+      result.tabIndex = -1;
+      group.querySelector("legend").after(result);
     }
     container.append(group);
     if (decision === focusDecision) (group.querySelector("[tabindex]") || group.querySelector("button")).focus();
@@ -1021,7 +1027,8 @@ function updateWalkthrough(counts) {
     if (el(id).textContent !== text) el(id).textContent = text;
   };
   setStatus("guideSourceResult", sourceIssue || (sourceDone ? "The selected phrase is in the launch checklist." : ""));
-  setStatus("guideConditionResult", choiceIssue || (choice ? "Launch option selected: " + choice : ""));
+  setStatus("guideConditionResult", choiceIssue || (choice ? "Launch option selected: " + choice
+    : analysis.conditional[0]?.reopened ? "Decision reopened. Choose the email link again to continue." : ""));
   function checkTask(item) {
     if (counts.has("☐ " + item)) {
       el("checklist").focus();

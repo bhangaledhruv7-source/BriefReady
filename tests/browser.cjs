@@ -857,6 +857,14 @@ async function check() {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.getByRole("button",{name:"Otherwise: use an email link"}).click();
     const beforeDemoDate = await draft.inputValue();
+    await page.getByRole("button",{name:"Reopen decision"}).click();
+    assert.match(await page.locator("#guideConditionResult").innerText(),/Choose the email link again/);
+    assert.equal(await page.locator("#guideCount").innerText(),"1 of 3");
+    assert.equal(await tasks.inputValue(),"☐ browse the stall map");
+    assert.match(await page.evaluate(() => document.activeElement.textContent),/Decision reopened/);
+    await page.getByRole("button",{name:"Otherwise: use an email link"}).click();
+    assert.equal(await draft.inputValue(),beforeDemoDate);
+    assert.equal(await page.locator("#guideCount").innerText(),"2 of 3");
     await page.locator("#guideNext").click();
     assert.equal(await dateAnswer.inputValue(), "Launch on 11 March.");
     await dateAnswer.fill("Launch on March 8th.");
