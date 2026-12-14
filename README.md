@@ -4,6 +4,8 @@
 
 ## Round 3 judge walkthrough
 
+**Offline review.** Extract the complete ZIP and open `dist/index.html` in a browser. Keep `app.js`, `review.js` and `briefready.css` beside it. Choose **Try final-round example**, then press Enter to select the map phrase. The app works without a server. Copy your brief or save a PDF before refreshing or closing the tab.
+
 **Try a wording change first.** In Scope preview, switch from **Maybe** to **Add** to **Skip**. Watch the blog enter and leave the checklist. Select the launch date to see why it belongs in the brief. Paste your own request to use the same preview locally. It shows up to six phrases and four tasks for messages up to 1,500 characters. The full review accepts 16,000.
 
 [Start the three-step walkthrough](https://bhangaledhruv7-source.github.io/BriefReady/?demo=round3) or open `dist/index.html` offline and choose **Try final-round example**. If you already have a draft, use **Final-round example in a new tab** to keep your edits. No account, installation or server is needed.
@@ -104,6 +106,6 @@ Team fumblers brought its Round 1 plan and café scenario into the build. Its pl
 
 GitHub hosts the public source, and GitHub Pages serves the site. The review runs entirely in the browser. Node.js runs the rule tests. Playwright controls Microsoft Edge for workflow checks. ReportLab generated the PDF, pypdf assembled the updated pages, and Poppler rendered them for visual inspection.
 
-The repository history starts with commit `7a8a466`, recorded on 6 December 2026 at 1:20 AM IST. The team’s Round 1 roles are listed on PDF page 3. Each member’s actual Round 2 contribution and any first-hand user feedback still need team confirmation.
+The repository history starts with commit `7a8a466`, recorded on 6 December 2026 at 1:20 AM IST. Page 3 of the [Round 2 report](BriefReady_Round_2.pdf) lists planned Round 1 roles. These are planning records. Individual contributions and first-hand feedback still need team confirmation.
 
-For Round 3, Codex implemented and tested the changes and drafted the final report. Team members should confirm their individual contributions in their own words.
+For Round 3, Codex implemented and tested the changes and drafted the final report. PyMuPDF was used to update the walkthrough, render pages and check links. Team members should confirm their individual contributions in their own words.
