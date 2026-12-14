@@ -421,6 +421,7 @@ function chooseScopeOption(decision, index) {
     for (const index of targets.sort((a,b) => b - a)) lines.splice(index, 1);
     decision.addedSeparator = lines.includes("Open decisions") &&
       !(lines[0] === "Confirmed details" && lines[1] === emptyDetails);
+    decision.replacedPlaceholder = lines[0] === "Confirmed details" && lines[1] === emptyDetails;
     brief.value = insertBriefLine(lines.join("\n"), nextLine, false);
   }
   for (const finding of decision.findings) {
@@ -553,6 +554,12 @@ function restoreBrief(value, patch, removals, followup) {
   const lines = reverted.split("\n");
   // A later independent confirmation can outlive the first approved reply.
   const heading = lines.indexOf("Open decisions");
+  // Reopening a choice can leave only this reply in the confirmed section.
+  if (heading > 0 && lines[0] === "Confirmed details" &&
+      analysis.conditional.some(d => d.reopened && d.replacedPlaceholder) &&
+      !lines.slice(1, heading).some(line => line.trim())) {
+    lines.splice(1, 0, emptyDetails);
+  }
   if (patch.removed[0] === emptyDetails && lines[1] === emptyDetails &&
       heading > 2 && lines.slice(2, heading).some(line => line.trim())) {
     lines.splice(1, lines[2] === "" ? 2 : 1);
