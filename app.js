@@ -227,6 +227,7 @@ function correctionPlan() {
       const index = lines.indexOf(line);
       if (index < 0 || hasOtherSource(item, finding)) continue;
       if (index !== lines.lastIndexOf(line)) return {error:"This checklist entry appears twice. Remove the duplicate before correcting it."};
+      if (!checklistEntries(current).includes(line)) return {error:"This task has an indented note. Move it to a separate line without indentation before correcting the task."};
       lines.splice(index, 1);
       removed.push(item);
     }
@@ -339,7 +340,8 @@ function chooseScopeOption(decision, index) {
     const removeItem = conditionalChecklistEntries.has(decision.chosen) &&
       !hasOtherSource(decision.chosen, previous);
     if (lineIndex < 0 || lineIndex !== lines.lastIndexOf(previousLine) ||
-        (removeItem && (itemIndex < 0 || itemIndex !== items.lastIndexOf(previousItem)))) {
+        (removeItem && (itemIndex < 0 || itemIndex !== items.lastIndexOf(previousItem) ||
+          !checklistEntries(checklist.value).includes(previousItem)))) {
       notify("The earlier option was edited. Restore its generated text before changing the choice.");
       return;
     }
@@ -549,8 +551,17 @@ function undoReply() {
   // Replace the approved block in place so a shared task keeps its position
   // relative to any manual entries the reviewer added afterward.
   const sharedLines = new Set();
+  const entries = new Set(checklistEntries(el("checklist").value));
   for (const item of evidence?.items || []) {
-    if (hasOtherSource(item, evidence)) sharedLines.add(listItemText("☐ ", item));
+    const task = listItemText("☐ ", item);
+    if (hasOtherSource(item, evidence)) sharedLines.add(task);
+    // A line patch can match the first line of an edited task. Never detach
+    // its continuation when undoing an approval or a switched condition.
+    else if ((patch.added.includes(task.split("\n")[0]) || conditionalChecklistEntries.has(item)) &&
+             !entries.has(task)) {
+      notify("The approved task was edited or removed. Restore the full task before undoing. Both drafts are unchanged.");
+      return;
+    }
   }
   const retained = patch.added.filter(line => sharedLines.has(line));
   let checklist = latestReply.followup
