@@ -153,6 +153,11 @@ function openCorrection(span, finding) {
   type.focus();
 }
 const emptyDetails = "No confirmed details identified.";
+const headingHint = "Keep one heading named “Open decisions” in the brief, then try again.";
+function hasDecisionHeading(lines) {
+  const i = lines.indexOf("Open decisions");
+  return i >= 0 && i === lines.lastIndexOf("Open decisions");
+}
 function insertBriefLine(text, line, open) {
   const lines = text.split("\n");
   const heading = lines.indexOf("Open decisions");
@@ -208,6 +213,7 @@ function hasOtherSource(item, excluded) {
     analysis.approvals.some(entry => entry !== excluded && entry.items.includes(item));
 }
 function correctionPlan() {
+  if (!hasDecisionHeading(el("brief").value.split("\n"))) return {error:headingHint};
   const {span, finding} = correction;
   const type = el("correctionType").value;
   const quote = snapshot.slice(span.start, span.end);
@@ -354,9 +360,8 @@ function chooseScopeOption(decision, index) {
   const nextLine = reopen ? null : selectedScopeLine(decision, option);
   const lines = brief.value.split("\n");
   const items = checklist.value.split("\n");
-  const openHeading = lines.indexOf("Open decisions");
-  if ((!previous || reopen) && (openHeading < 0 || openHeading !== lines.lastIndexOf("Open decisions"))) {
-    notify("Keep one heading named “Open decisions” in the brief before choosing or reopening a launch option.");
+  if ((!previous || reopen) && !hasDecisionHeading(lines)) {
+    notify(headingHint);
     brief.focus();
     return;
   }
@@ -470,6 +475,7 @@ function replyPlan(question, reply, include) {
   const decision = "Client decision: " + label + " — " + reply + (linkedQuestion ? "\nLinked question: " + linkedQuestion : "");
   const currentBrief = el("brief").value;
   const currentLines = currentBrief.split("\n");
+  if (!question.dateChange && !hasDecisionHeading(currentLines)) return {error:headingHint};
   const positions = draftPositions(currentLines);
   const targets = new Set(resolved.map(f => positions.get(f)));
   if (targets.has(undefined)) return {error:"A linked brief line was edited or duplicated. Restore its original wording before approving this reply."};
@@ -1355,6 +1361,11 @@ function drawComparison() {
     if (current !== el("checklist").value || message !== el("newMessage").value.trim()) return drawComparison();
     if (!selected.size) return;
     const before = el("brief").value;
+    if (!hasDecisionHeading(before.split("\n"))) {
+      notify(headingHint);
+      el("brief").focus();
+      return;
+    }
     const items = [...selected];
     const after = insertBriefLine(before, items.map(item => "Approved addition — " + item).join("\n"), false);
     const next = items.reduce((draft,item) => addChecklist(draft, "☐ " + item), current);
