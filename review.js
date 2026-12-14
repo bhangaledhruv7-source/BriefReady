@@ -287,6 +287,7 @@
       i++;
     }
     const requestedItems = new Map();
+    const withdrawn = new Map();
     const itemName = text => text.toLowerCase().replace(/^(?:add|include|build|create)\s+/, "")
       .replace(/^(?:a|an|the)\s+/, "").replace(/[.!]$/, "").trim();
     for (const [index, finding] of findings.entries()) {
@@ -298,8 +299,11 @@
         finding.label = "Scope restriction or deferral";
         finding.status = "Confirmed";
       }
-      const withdrawal = finding.label === "Scope restriction or deferral" &&
-        /^(?:actually[,\s]+)?(?:please\s+)?(?:skip|omit|exclude|scratch|do not (?:add|include|build|create))\s+(.+)$/i.exec(finding.quote);
+      const namedExclusion = /^(?:actually[,\s]+)?(?:please\s+)?(?:skip|omit|exclude|scratch|(?:do not|don['’]t) (?:add|include|build|create|use))\s+(.+)$/i.exec(finding.quote);
+      if (namedExclusion && !finding.quote.includes("?") && !tentative(finding.quote)) {
+        withdrawn.set(itemName(namedExclusion[1]), finding);
+      }
+      const withdrawal = finding.label === "Scope restriction or deferral" && namedExclusion;
       if (withdrawal || priorItem) {
         const name = itemName(priorItem || withdrawal[1]);
         for (const prior of requestedItems.get(name) || []) {
@@ -314,6 +318,27 @@
         if (!requestedItems.has(name)) requestedItems.set(name, new Set());
         requestedItems.get(name).add(finding);
       }
+    }
+    // A later explicit exclusion invalidates the original two-way choice.
+    // Keep both branches together as evidence and leave the exclusion visible.
+    for (let i = conditional.length - 1; i >= 0 && withdrawn.size; i--) {
+      const decision = conditional[i];
+      const [first, second] = decision.findings;
+      const conflicts = decision.options.map(option => withdrawn.get(itemName(option.replace(/^use\s+/i, ""))))
+        .filter(f => f && f.start >= second.end);
+      if (!conflicts.length) continue;
+      for (const conflict of conflicts) {
+        if (conflict.field !== "detail") continue;
+        conflict.field = "scope";
+        conflict.status = "Confirmed";
+        conflict.label = "Scope restriction or deferral";
+      }
+      first.end = second.end;
+      first.quote = source.slice(first.start, first.end);
+      first.label = "Conditional scope revised by client";
+      first.withdrawals = [...new Set(conflicts.map(f => f.quote))];
+      findings.splice(findings.indexOf(second), 1);
+      conditional.splice(i, 1);
     }
     function missing(field) {
       findings.push({field, status: "Missing", label: fields[field][0], quote: "", items: []});
@@ -345,7 +370,8 @@
     const open = findings.filter(f => f.status !== "Confirmed" && !grouped.has(f));
     const questions = open.map(f => ({
       id: f.id, priority: fields[f.field][2],
-      text: f.label === "Multiple fallback options" ? "Which fallback should we use if the condition is not met? “" + f.quote + "”"
+      text: f.withdrawals ? "Which launch option should we use now? Original request “" + f.quote + "” Later change “" + f.withdrawals.join("” / “") + "”"
+        : f.label === "Multiple fallback options" ? "Which fallback should we use if the condition is not met? “" + f.quote + "”"
         : f.field === "scope" && f.quote ? "Should this be included at launch? “" + f.quote + "”"
         : f.field === "detail" && f.quote ? "What should we record for “" + f.quote + "”?" : fields[f.field][1]
     })).sort((a,b) => a.priority - b.priority);
