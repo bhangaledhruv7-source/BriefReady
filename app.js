@@ -407,11 +407,17 @@ function replyPlan(question, reply, include) {
   }
   const editedBrief = currentLines.join("\n");
   const nextBrief = existingDate >= 0 ? editedBrief : insertBriefLine(editedBrief, decision, false);
-  // A short answer can confirm a date in an edited question. If the reply
-  // supplies its own date, validate it even on the first clarification.
-  const needsDate = question.dateChange || question.relatedIds?.length > 0 ||
-    (resolved[0].field === "schedule" && BriefReady.mentionsDate(reply));
-  const proposed = needsDate ? BriefReady.definiteReplyDate(reply) : undefined;
+  // An affirmative answer can confirm one date proposed in an edited question.
+  // Changes and conflicts always require a date in the reply itself.
+  const needsDate = question.dateChange || question.relatedIds?.length > 0 || resolved[0].field === "schedule";
+  let proposed = needsDate ? BriefReady.definiteReplyDate(reply) : undefined;
+  if (needsDate && question.edited && !question.dateChange && !question.relatedIds?.length &&
+      /^(?:yes|confirmed|approved|correct)[.!]?$/i.test(reply) &&
+      /^(?:is|are|can|will|shall|do|does|should)\b/i.test(linkedQuestion) &&
+      /\b(?:launch|go live|release|publish|deadline|ship)\b/i.test(linkedQuestion) &&
+      !/\b(?:cancel|cancelled|canceled|postpone|delay|avoid|reject|move from)\b/i.test(linkedQuestion)) {
+    proposed = BriefReady.definiteReplyDate(linkedQuestion.replace(/\?$/, ""));
+  }
   const error = needsDate && !proposed ? "Enter one confirmed launch date, such as 11 March."
     : "";
   const previous = question.dateChange ? BriefReady.definiteReplyDate(resolved[0].quote) : undefined;
