@@ -613,6 +613,17 @@ async function check() {
     assert.equal(await page.locator("#checklist").inputValue(),"☐ Build a gallery\n☐ add a shop");
     console.log("Passed else fallback, exact evidence and branch switching.");
     await page.reload();
+    await requestInput.fill("Build a portfolio. If sponsors agree, build a shop, if not, add a gallery.");
+    await page.locator("#review").click();
+    assert.equal(await page.locator("#checklist").inputValue(),"☐ Build a portfolio");
+    await page.getByRole("button",{name:"Otherwise: add a gallery"}).click();
+    await page.locator("#taskSources").getByText("Selected option",{exact:true}).click();
+    await page.locator("#taskSources").getByRole("button",{name:"Show in request"}).click();
+    assert.equal(await page.locator("#source mark").textContent(),"if not, add a gallery.");
+    await page.getByRole("button",{name:"Then: build a shop"}).click();
+    assert.equal(await page.locator("#checklist").inputValue(),"☐ Build a portfolio\n☐ build a shop");
+    console.log("Passed inline if-not fallback, source trace and replacement.");
+    await page.reload();
     await page.locator(".examples summary").click();
     await page.getByRole("button", {name:"Expanding scope"}).click();
     await page.locator("#review").click();

@@ -72,7 +72,7 @@ The local Round 3 build passed **35 Node tests**. Two parameterized tests includ
 
 The offline Edge suite checks the guided example at 360 px, follow-up approval and PDF generation at 375 px, keyboard navigation, repeated phrases, ambiguous edits and undo. The tests also cover an immediate withdrawal such as “Build a gallery. Actually, skip it.”
 
-**Limits.** The reviewer handles explicit adjacent and inline English branches using “if” with “otherwise” or “else”. Questions and identical alternatives stay open for clarification. Nested conditions, ambiguous references and paraphrases need manual review. Checklist comparisons use wording. Undo applies only to the latest approval and stops if the affected text cannot be identified safely.
+**Limits.** The reviewer handles explicit adjacent and inline English branches using “if” with “otherwise”, “else” or “if not,”. Questions and identical alternatives stay open for clarification. Nested conditions, ambiguous references and paraphrases need manual review. Checklist comparisons use wording. Undo applies only to the latest approval and stops if the affected text cannot be identified safely.
 
 “I can send the photos” leaves content delivery open and generates a supplier question. “The client will supply the images” records a commitment and links it to the client's wording.
 

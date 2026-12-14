@@ -339,6 +339,9 @@ test("inline conditional choices retain exact evidence and avoid treating questi
   ]);
   assert.equal(review("If funding clears, build a booking page, otherwise add a contact form?").conditional.length, 0);
   for (const ambiguous of [
+    "If approved, add a shop. If not approved, add a gallery.",
+    "If approved, add a shop. If not, add a gallery?",
+    "If not, add a shop. Otherwise use a link.",
     "If approved, add a shop? Otherwise use a link.",
     "If approved, add a shop. Otherwise ADD  A SHOP.",
     "If approved, add a shop, else use a link, otherwise add a blog."
@@ -347,7 +350,7 @@ test("inline conditional choices retain exact evidence and avoid treating questi
     assert.equal(uncertain.conditional.length, 0, ambiguous);
     assert.deepEqual(uncertain.items, [], ambiguous);
   }
-  for (const join of [", else ", ". Else, ", "; else "]) {
+  for (const join of [", else ", ". Else, ", "; else ", ", if not, ", ". If not, ", "; if not, ", ".\nIf not, "]) {
     const text = "Build a gallery. If funded, add a shop" + join + "use a contact form.";
     const grouped = review(text);
     assert.deepEqual(grouped.items, ["Build a gallery"]);
