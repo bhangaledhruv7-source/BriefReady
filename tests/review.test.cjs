@@ -362,6 +362,23 @@ test("approval gates and informal exclusions do not become launch commitments", 
 });
 
 test("inline conditional choices retain exact evidence and avoid treating questions as scope", () => {
+  for (const quote of [
+    "If approved, add a gallery. Otherwise add a gallery.",
+    "If approved, add a shop; else build the shop.",
+    "If approved, include a booking form, otherwise add the booking form.",
+    "If funded, use an email link. If not, use the email link."
+  ]) {
+    const text = "Build a portfolio. " + quote + " Launch on 8 May.";
+    const result = review(text);
+    assert.equal(result.conditional.length,0,quote);
+    assert.deepEqual(result.items,["Build a portfolio"]);
+    const repeated = result.findings.filter(f => f.field === "scope" && f.status === "Unclear");
+    assert.equal(repeated.length,1);
+    assert.equal(text.slice(repeated[0].start,repeated[0].end),quote);
+    assert.match(result.questions[0].text,/ship either way/);
+  }
+  assert.equal(review("If approved, build a gallery. Otherwise use the gallery.").conditional.length,1);
+  assert.equal(review("If approved, add a gallery. Otherwise add a small gallery.").conditional.length,1);
   for (const chain of [
     "If approved, add a shop. Otherwise use a gallery. Otherwise use a blog.",
     "If funded, add a shop, otherwise add a gallery. Else add a blog.",

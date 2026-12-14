@@ -226,6 +226,16 @@
   function review(source) {
     const {findings, hasQuotedHistory} = readFindings(source);
     const conditional = [];
+    function clarifyBranches(start, end, label) {
+      const first = findings[start];
+      first.end = findings[end].end;
+      first.quote = source.slice(first.start, first.end);
+      first.label = label;
+      first.field = "scope";
+      first.status = "Unclear";
+      first.items = [];
+      findings.splice(start + 1, end - start);
+    }
     for (let i = 0; i < findings.length; i++) {
       let first = findings[i];
       let second = findings[i + 1];
@@ -254,23 +264,22 @@
         while (findings[end + 1] && fallbackPattern.test(findings[end + 1].quote) &&
                /^[;\s]*$/.test(source.slice(findings[end].end, findings[end + 1].start))) end++;
         if (end > last || /,\s*(?:(?:otherwise|else)[,\s]|if\s+not\s*,)/i.test(fallback[1])) {
-          first.end = findings[end].end;
-          first.quote = source.slice(first.start, first.end);
-          first.label = "Multiple fallback options";
-          first.field = "scope";
-          first.status = "Unclear";
-          first.items = [];
-          findings.splice(i + 1, end - i);
+          clarifyBranches(i, end, "Multiple fallback options");
           continue;
         }
       }
       if (!fallback || first.quote.includes("?") || alternative.includes("?") ||
           /\b(?:otherwise|else)\b/i.test(fallback[1])) continue;
       const options = [primary, fallback[1]].map(text => text.replace(/[.!]$/, "").trim());
-      const normalized = options.map(text => text.toLowerCase().replace(/\s+/g, " "));
-      if (normalized[0] === normalized[1]) continue;
       if (!options.every(text => /^(?:add|include|build|create|use|provide|display|show|send|offer|accept|enable|switch to)\s+\S/i.test(text) &&
         !tentative(text) && !negative.test(text))) continue;
+      const normalized = options.map(text => text.toLowerCase().replace(/\s+/g, " ")
+        .replace(/^(?:include|build|create) /, "add ")
+        .replace(/^(switch to|\w+) (?:a|an|the) /, "$1 "));
+      if (normalized[0] === normalized[1]) {
+        clarifyBranches(i, inline ? i : i + 1, "Repeated launch option");
+        continue;
+      }
       if (inline) {
         const primaryQuote = first.quote.slice(0, -branch[2].length) + primary;
         second = classify({quote:alternative, start:first.end - alternative.length, end:first.end});
@@ -371,6 +380,7 @@
     const questions = open.map(f => ({
       id: f.id, priority: fields[f.field][2],
       text: f.withdrawals ? "Which launch option should we use now? Original request “" + f.quote + "” Later change “" + f.withdrawals.join("” / “") + "”"
+        : f.label === "Repeated launch option" ? "Both options appear to request the same work. Should it ship either way? “" + f.quote + "”"
         : f.label === "Multiple fallback options" ? "Which fallback should we use if the condition is not met? “" + f.quote + "”"
         : f.field === "scope" && f.quote ? "Should this be included at launch? “" + f.quote + "”"
         : f.field === "detail" && f.quote ? "What should we record for “" + f.quote + "”?" : fields[f.field][1]
