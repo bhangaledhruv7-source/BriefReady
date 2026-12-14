@@ -784,6 +784,13 @@ async function check() {
     assert.equal(await dateAnswer.inputValue(), "Launch on 11 March.");
     await dateAnswer.fill("Launch on March 8th.");
     assert.doesNotMatch(await page.locator(".reply-preview:visible").textContent(),/conflict|one confirmed launch date/i);
+    assert.match(await page.locator(".reply-preview:visible").textContent(),/Same launch date/);
+    await page.locator("details[open]").getByRole("button",{name:"Approve reply"}).click();
+    assert.match(await page.locator("#guideReplyResult").textContent(),/reconfirmed/);
+    await page.getByRole("button",{name:"Undo reply",exact:true}).click();
+    assert.equal(await draft.inputValue(),beforeDemoDate);
+    assert.equal(await page.locator("#guideCount").textContent(),"2 of 3");
+    assert.equal(await dateAnswer.inputValue(),"Launch on March 8th.");
     await dateAnswer.fill("Launch on March 11th, 2027.");
     assert.match(await page.locator(".reply-preview:visible").textContent(),/8 March → March 11th, 2027/);
     await dateAnswer.fill("Launch on 11 March.");
