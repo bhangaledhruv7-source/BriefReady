@@ -106,6 +106,10 @@ async function check() {
     await dateFollowup.getByLabel("Question 1", {exact:true}).fill(editedDateQuestion);
     await dateFollowup.locator("summary").click();
     await dateFollowup.getByLabel("Client’s reply").fill("Yes.");
+    assert.match(await dateFollowup.locator(".reply-preview").innerText(), /Only the latest approval/);
+    await dateFollowup.getByRole("link",{name:"Review the previous decision"}).click();
+    assert.equal(await page.evaluate(() => document.activeElement.id),"undoReply");
+    assert.ok((await page.locator("#lastReply").innerText()).includes(firstDeliverable));
     await dateFollowup.getByRole("button", {name:"Approve reply"}).click();
     const resolvedDate = page.locator(".finding").filter({hasText:"Approved reply: Yes."});
     assert.ok((await resolvedDate.innerText()).includes(editedDateQuestion));
@@ -726,6 +730,17 @@ async function check() {
     assert.ok(await page.locator("#acceptItems").isDisabled());
     assert.equal(await page.locator("#comparison input:checked").count(),0);
     console.log("Passed pending follow-up selection retention and invalidation.");
+    await proposedTasks.first().check();
+    assert.ok(await page.locator("#followupUndoWarning").isHidden());
+    const pendingReply = page.locator(".question").first();
+    await pendingReply.locator("summary").click();
+    await pendingReply.getByLabel("Client’s reply").fill("Launch on 18 July.");
+    await pendingReply.getByRole("button",{name:"Approve reply"}).click();
+    assert.ok(await page.locator("#followupUndoWarning").isVisible());
+    assert.equal(await page.locator("#acceptItems").getAttribute("aria-describedby"),"followupUndoWarning");
+    await page.locator("#undoReply").click();
+    assert.ok(await page.locator("#followupUndoWarning").isHidden());
+    assert.ok(await proposedTasks.first().isChecked());
     await page.reload();
     await page.locator(".examples summary").click();
     await page.getByRole("button", {name:"Expanding scope"}).click();
