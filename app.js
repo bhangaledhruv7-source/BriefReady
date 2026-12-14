@@ -501,6 +501,14 @@ function restoreBrief(value, patch, removals, followup) {
   }
   return lines.join("\n");
 }
+function undoWarning(id) {
+  const note = element("p", "Only the latest approval can be undone. Approving now removes the undo option for the previous decision. ", "note");
+  note.id = id;
+  const link = element("a", "Review the previous decision", "link");
+  link.href = "#undoReply";
+  note.append(link);
+  return note;
+}
 function approve(question, answer, include) {
   const reply = answer.value.trim();
   if (!reply) { answer.focus(); notify("Enter the client’s reply before approving it."); return; }
@@ -660,6 +668,7 @@ function drawQuestions() {
     const preview = element("div", undefined, "reply-preview");
     preview.hidden = true;
     const updatePreview = () => {
+      approveButton.removeAttribute("aria-describedby");
       q.draft = answer.value;
       q.include = check.checked;
       preview.hidden = !answer.value.trim();
@@ -678,6 +687,11 @@ function drawQuestions() {
         element("p", plan.checklist !== el("checklist").value ? "Checklist: add this reply as a launch item." : "Checklist: no change."));
       for (const row of BriefReady.compareScope(answer.value, el("checklist").value)) {
         if (row.kind !== "review") preview.append(element("p", comparisonLabels[row.kind] + " — " + row.text, "note"));
+      }
+      if (latestReply) {
+        const warning = undoWarning("undo-warning-" + q.id);
+        preview.append(warning);
+        approveButton.setAttribute("aria-describedby", warning.id);
       }
     };
     answer.oninput = check.onchange = updatePreview;
@@ -1222,6 +1236,16 @@ function refreshDraft() {
 el("checklist").oninput = el("brief").oninput = refreshDraft;
 
 const comparisonLabels = {new:"Possible addition", existing:"Already listed", review:"Review manually"};
+const followupWarning = undoWarning("followupUndoWarning");
+followupWarning.hidden = true;
+el("changeActions").before(followupWarning);
+function updateFollowupApproval(selected) {
+  const approve = el("acceptItems");
+  approve.disabled = !selected.size;
+  followupWarning.hidden = !latestReply || approve.disabled;
+  if (followupWarning.hidden) approve.removeAttribute("aria-describedby");
+  else approve.setAttribute("aria-describedby", followupWarning.id);
+}
 let pendingComparison;
 function drawComparison() {
   const box = el("comparison");
@@ -1230,14 +1254,14 @@ function drawComparison() {
   // Brief edits do not change the proposed tasks. A changed checklist can
   // invalidate individual picks, and a new client message resets every pick.
   const prior = pendingComparison?.message === message ? pendingComparison : undefined;
-  if (prior?.current === current) return;
+  if (prior?.current === current) return updateFollowupApproval(prior.selected);
   const rows = BriefReady.compareScope(message, current);
   const eligible = new Set(rows.filter(row => row.kind === "new").map(row => row.text));
   const selected = new Set([...(prior?.selected || [])].filter(item => eligible.has(item)));
   pendingComparison = {message, current, selected};
   box.replaceChildren();
   el("changeActions").hidden = !rows.length;
-  el("acceptItems").disabled = !selected.size;
+  updateFollowupApproval(selected);
   if (!rows.length) return;
   box.append(element("p", "Matches use wording, not meaning. Select only agreed additions. Dates and removals need separate review.", "note"));
   for (const row of rows) {
@@ -1249,7 +1273,7 @@ function drawComparison() {
       input.onchange = () => {
         if (input.checked) selected.add(row.text);
         else selected.delete(row.text);
-        el("acceptItems").disabled = !selected.size;
+        updateFollowupApproval(selected);
       };
       line.append(input);
     }
