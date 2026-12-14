@@ -245,7 +245,25 @@
       if (!inline && (!second || !/^[;\s]*$/.test(source.slice(first.end, second.start)))) continue;
       const primary = inline ? branch[2].slice(0, inline.index).trimEnd() : branch[2];
       const alternative = inline ? branch[2].slice(inline.index + inline[0].length) : second.quote;
-      const fallback = /^(?:(?:otherwise|else)[,\s]+|if\s+not\s*,\s*)(.+)$/i.exec(alternative);
+      const fallbackPattern = /^(?:(?:otherwise|else)[,\s]+|if\s+not\s*,\s*)(.+)$/i;
+      const fallback = fallbackPattern.exec(alternative);
+      // A binary choice would silently omit the client's other fallback.
+      if (fallback) {
+        const last = inline ? i : i + 1;
+        let end = last;
+        while (findings[end + 1] && fallbackPattern.test(findings[end + 1].quote) &&
+               /^[;\s]*$/.test(source.slice(findings[end].end, findings[end + 1].start))) end++;
+        if (end > last || /,\s*(?:(?:otherwise|else)[,\s]|if\s+not\s*,)/i.test(fallback[1])) {
+          first.end = findings[end].end;
+          first.quote = source.slice(first.start, first.end);
+          first.label = "Multiple fallback options";
+          first.field = "scope";
+          first.status = "Unclear";
+          first.items = [];
+          findings.splice(i + 1, end - i);
+          continue;
+        }
+      }
       if (!fallback || first.quote.includes("?") || alternative.includes("?") ||
           /\b(?:otherwise|else)\b/i.test(fallback[1])) continue;
       const options = [primary, fallback[1]].map(text => text.replace(/[.!]$/, "").trim());
@@ -327,7 +345,8 @@
     const open = findings.filter(f => f.status !== "Confirmed" && !grouped.has(f));
     const questions = open.map(f => ({
       id: f.id, priority: fields[f.field][2],
-      text: f.field === "scope" && f.quote ? "Should this be included at launch? “" + f.quote + "”"
+      text: f.label === "Multiple fallback options" ? "Which fallback should we use if the condition is not met? “" + f.quote + "”"
+        : f.field === "scope" && f.quote ? "Should this be included at launch? “" + f.quote + "”"
         : f.field === "detail" && f.quote ? "What should we record for “" + f.quote + "”?" : fields[f.field][1]
     })).sort((a,b) => a.priority - b.priority);
     const byText = new Map();
