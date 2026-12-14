@@ -310,13 +310,22 @@ function saveCorrection(event) {
       }
     }
     lines.splice(plan.previousLine, 1);
+    if (updated.status === "Unclear" && finding.status === "Confirmed" &&
+        lines[0] === "Confirmed details" && lines.indexOf("Open decisions") > 0 &&
+        lines.slice(1, lines.indexOf("Open decisions")).every(line => !line.trim())) {
+      lines.splice(1, 0, emptyDetails);
+    }
     brief.value = lines.join("\n");
     analysis.questions = analysis.questions.filter(q => q.id !== finding.id && !q.relatedIds?.includes(finding.id));
     analysis.findings[finding.id - 1] = updated;
   } else analysis.findings.push(updated);
   checklist.value = plan.checklist;
   if (updated.status === "Unclear") {
-    analysis.questions.push({id:updated.id,text:"What should we record for “" + quote + "”?"});
+    if (finding?.items.length && !analysis.findings.some(f => f.field === "scope" && f.status === "Missing" && !f.reply)) {
+      updated.field = "scope";
+      updated.label = "Launch scope";
+      analysis.questions.unshift({id:updated.id,text:"Should this be included at launch? “" + quote + "”"});
+    } else analysis.questions.push({id:updated.id,text:"What should we record for “" + quote + "”?"});
   }
   // Keep the original missing-scope prompt and its edits until a client resolves it.
   const missing = analysis.findings.find(f => f.field === "scope" && f.status === "Missing" && !f.reply);
