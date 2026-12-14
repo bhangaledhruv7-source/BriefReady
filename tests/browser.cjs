@@ -999,12 +999,21 @@ async function check() {
     const firstDateDraft = await draft.inputValue();
     const firstDateRow = page.locator(".question").first();
     await firstDateRow.locator("summary").click();
-    for (const invalid of ["Launch on 31 June.", "Maybe 15 June.", "Launch on 10 or 12 June.", "Launch before Friday."]) {
+    for (const invalid of ["Launch on 31 June.", "Maybe 15 June.", "Launch on 10 or 12 June.", "Launch before Friday.", "Still undecided.", "Yes.", "TBD"]) {
       await firstDateRow.getByLabel("Client’s reply").fill(invalid);
       await firstDateRow.getByRole("button",{name:"Approve reply"}).click();
       assert.equal(await draft.inputValue(),firstDateDraft);
       assert.match(await firstDateRow.locator(".reply-preview").textContent(),/one confirmed launch date/);
     }
+    await firstDateRow.getByLabel("Client’s reply").fill("Yes.");
+    const promptDate = firstDateRow.locator("textarea").first();
+    await promptDate.fill("Is 30 June the launch date?");
+    assert.doesNotMatch(await firstDateRow.locator(".reply-preview").textContent(),/one confirmed launch date/);
+    for (const question of ["Is 31 June the launch date?", "Is 8 or 9 June the launch date?", "Should we cancel the 8 June launch?", "Is the logo due on 8 June?"]) {
+      await promptDate.fill(question);
+      assert.match(await firstDateRow.locator(".reply-preview").textContent(),/one confirmed launch date/);
+    }
+    await promptDate.fill("When should we launch?");
     await firstDateRow.getByLabel("Client’s reply").fill("Launch on 30 June.");
     await firstDateRow.getByRole("button",{name:"Approve reply"}).click();
     assert.match(await draft.inputValue(), /Launch on 30 June/);
