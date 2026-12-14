@@ -498,6 +498,7 @@ async function check() {
     assert.equal(await page.locator("#notice").textContent(), "");
     await page.reload();
     await page.getByRole("button", {name:"Try final-round example"}).click();
+    assert.equal(await page.evaluate(() => document.activeElement.id),"guideNext");
     assert.equal(await page.locator("#guideCount").textContent(), "0 of 3");
     assert.equal(await page.locator("#checklist").inputValue(), "");
     assert.ok(await page.getByRole("heading", {name:"Try the three improvements"}).isVisible());
@@ -1324,7 +1325,9 @@ async function check() {
     assert.equal(await demo.evaluate(() => window.opener === null),true);
     assert.equal(await demo.locator("#guideCount").textContent(),"0 of 3");
     assert.doesNotMatch(await demo.locator("#brief").inputValue(),/wildlife|private edits/);
-    await demo.locator("#guideNext").click();
+    assert.equal(await demo.evaluate(() => document.activeElement.id),"guideNext");
+    await demo.keyboard.press("Enter");
+    assert.equal(await demo.evaluate(() => document.activeElement.id),"correctionType");
     assert.equal(await demo.locator("#guideNext").textContent(),"Save map task");
     await demo.locator("#correctionType").selectOption("unclear");
     await demo.getByRole("button",{name:"Review finding",exact:true}).click();
