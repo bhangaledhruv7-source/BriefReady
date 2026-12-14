@@ -240,12 +240,12 @@
         continue;
       }
       const branch = /^if\s+([^,]+),\s*(.+)$/i.exec(first.quote);
-      if (!branch) continue;
-      const inline = /,\s*(?=(?:otherwise|else)[,\s])/i.exec(branch[2]);
+      if (!branch || /^not$/i.test(branch[1].trim())) continue;
+      const inline = /,\s*(?=(?:otherwise|else)[,\s]|if\s+not\s*,)/i.exec(branch[2]);
       if (!inline && (!second || !/^[;\s]*$/.test(source.slice(first.end, second.start)))) continue;
       const primary = inline ? branch[2].slice(0, inline.index).trimEnd() : branch[2];
       const alternative = inline ? branch[2].slice(inline.index + inline[0].length) : second.quote;
-      const fallback = /^(?:otherwise|else)[,\s]+(.+)$/i.exec(alternative);
+      const fallback = /^(?:(?:otherwise|else)[,\s]+|if\s+not\s*,\s*)(.+)$/i.exec(alternative);
       if (!fallback || first.quote.includes("?") || alternative.includes("?") ||
           /\b(?:otherwise|else)\b/i.test(fallback[1])) continue;
       const options = [primary, fallback[1]].map(text => text.replace(/[.!]$/, "").trim());
