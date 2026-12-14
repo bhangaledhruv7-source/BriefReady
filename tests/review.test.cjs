@@ -151,6 +151,14 @@ test("a design qualifier leaves explicit scope and the revised date intact", () 
 test("separate conflicting launch dates remain unresolved", () => {
   const result = review("Launch on 12 March. Launch on 14 March.");
   assert.equal(result.findings.filter(f => f.field === "schedule" && f.status === "Unclear").length,2);
+  for (const variant of ["2027-03-15", "15/03/2027", "03/15/2027", "March 15th, 2027"]) {
+    const pair = review("Launch on 15 March 2027. Publish on " + variant + ".");
+    assert.equal(pair.findings.filter(f => f.field === "schedule" && f.status === "Confirmed").length,2,variant);
+  }
+  for (const variant of ["2027-03-09", "2028-03-08", "03/08/2027", "08/03/27", "8 March"]) {
+    const pair = review("Launch on 8 March 2027. Publish on " + variant + ".");
+    assert.equal(pair.findings.filter(f => f.label === "Conflicting launch date").length,2,variant);
+  }
 });
 test("positive and deferred clauses remain distinct", () => {
   const result = review("Add menu search, but leave ordering for later.");

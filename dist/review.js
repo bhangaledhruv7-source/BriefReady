@@ -406,10 +406,23 @@
     const leap = !year || (year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0));
     return day >= 1 && day <= [0,31,leap ? 29 : 28,31,30,31,30,31,31,30,31,30,31][month];
   }
+  const monthNames = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
   function dateKey(value) {
     const month = value.match(/[a-z]{3}/i);
-    const numbers = value.match(/\d+/g);
-    return month && numbers ? [month[0].toLowerCase(), ...numbers.map(Number)].join("-") : value.toLowerCase();
+    const numbers = value.match(/\d+/g)?.map(Number);
+    if (month && numbers) return [month[0].toLowerCase(), ...numbers].join("-");
+    if (/^\d{4}-/.test(value)) {
+      const [year, m, day] = numbers;
+      return [monthNames[m - 1], day, year].join("-");
+    }
+    // Avoid choosing a locale for 03/08 or inferring a century for a short year.
+    if (numbers && /^\d{1,2}[/-]\d{1,2}(?:[/-]\d{4})?$/.test(value)) {
+      const [a,b,...year] = numbers;
+      if (a > 12 || b > 12 || a === b) {
+        return [monthNames[Math.min(a,b) - 1], Math.max(a,b), ...year].join("-");
+      }
+    }
+    return value.toLowerCase();
   }
   function definiteReplyDate(text) {
     if (tentative(text) || negative.test(text) || /[?]|\b(?:around|unconfirmed|pending|tentative)\b/i.test(text)) return undefined;
@@ -430,7 +443,7 @@
       const [a,b,year] = numbers;
       return validDay(a,b,year) || validDay(b,a,year) ? value : undefined;
     }
-    const month = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ").indexOf(value.match(/[a-z]{3}/i)[0].toLowerCase()) + 1;
+    const month = monthNames.indexOf(value.match(/[a-z]{3}/i)[0].toLowerCase()) + 1;
     const year = suffix.match(/^,?\s+(\d{4})\b/);
     if (numbers.length !== 1 || !validDay(numbers[0], month, Number(year?.[1]))) return undefined;
     const ordinal = value.match(/\d(st|nd|rd|th)\b/i);
