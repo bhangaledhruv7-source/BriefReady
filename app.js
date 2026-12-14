@@ -707,13 +707,15 @@ function undoReply() {
     delete finding.reply;
     delete finding.linkedQuestion;
   }
-  const id = latestReply.question.id;
+  const restored = latestReply.question;
   if (latestReply.changedDate) demoDateRestored = true;
   latestReply = undefined;
   el("replyHistory").hidden = true;
   drawFindings();
-  drawQuestions();
-  const answer = el("answer-" + id);
+  // A priority change can push the restored draft outside the visible three.
+  if (!activeQuestions().includes(restored)) prioritizeQuestion(restored);
+  else drawQuestions();
+  const answer = el("answer-" + restored.id);
   if (answer) {
     answer.closest("details").open = true;
     answer.focus();
