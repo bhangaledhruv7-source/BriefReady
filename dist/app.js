@@ -354,17 +354,18 @@ function chooseScopeOption(decision, index) {
   const nextLine = reopen ? null : selectedScopeLine(decision, option);
   const lines = brief.value.split("\n");
   const items = checklist.value.split("\n");
+  const openHeading = lines.indexOf("Open decisions");
+  if ((!previous || reopen) && (openHeading < 0 || openHeading !== lines.lastIndexOf("Open decisions"))) {
+    notify("Keep one heading named “Open decisions” in the brief before choosing or reopening a launch option.");
+    brief.focus();
+    return;
+  }
   if (previous) {
     const previousLine = selectedScopeLine(decision, decision.chosen);
     const lineIndex = lines.indexOf(previousLine);
     const itemIndex = items.indexOf(previousItem);
     const removeItem = conditionalChecklistEntries.has(decision.chosen) &&
       !hasOtherSource(decision.chosen, previous);
-    if (reopen && (lines.indexOf("Open decisions") < 0 ||
-        lines.indexOf("Open decisions") !== lines.lastIndexOf("Open decisions"))) {
-      notify("Restore the Open decisions heading before reopening this choice.");
-      return;
-    }
     if (lineIndex < 0 || lineIndex !== lines.lastIndexOf(previousLine) ||
         (removeItem && (itemIndex < 0 || itemIndex !== items.lastIndexOf(previousItem) ||
           !checklistEntries(checklist.value).includes(previousItem)))) {

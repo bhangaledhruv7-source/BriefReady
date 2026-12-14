@@ -960,6 +960,16 @@ async function check() {
     await page.locator("#review").click();
     const openBrief = await draft.inputValue();
     const openTasks = await tasks.inputValue();
+    for (const heading of ["Client questions","Open decisions\nOpen decisions"]) {
+      const edited = openBrief.replace("Open decisions",heading);
+      await draft.fill(edited);
+      await page.getByRole("button",{name:"Then: add a shop"}).click();
+      assert.equal(await draft.inputValue(),edited);
+      assert.equal(await tasks.inputValue(),openTasks);
+      assert.match(await page.locator("#notice").textContent(),/Keep one heading/);
+      assert.equal(await page.evaluate(() => document.activeElement.id),"brief");
+    }
+    await draft.fill(openBrief);
     await page.getByRole("button",{name:"Then: add a shop"}).click();
     await draft.fill(await draft.inputValue() + "\nRetain sponsor contact.");
     await tasks.fill(await tasks.inputValue() + "\n☐ Check fonts");
