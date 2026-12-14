@@ -995,6 +995,12 @@ async function check() {
     assert.equal(await draft.inputValue(),approvedShopDraft);
     assert.match(await page.locator("#notice").textContent(),/Restore the full task/);
     assert.ok(await page.locator("#undoReply").isVisible());
+    await page.locator("#missingTasks summary").click();
+    assert.equal(await page.getByRole("button",{name:"Restore task"}).count(),0);
+    await page.getByRole("button",{name:"Review edited task"}).click();
+    assert.equal(await tasks.inputValue(),shopWithNote);
+    assert.equal(await tasks.evaluate(node => node.value.slice(node.selectionStart,node.selectionEnd)),shopWithNote);
+    await page.locator("#missingTasks summary").click();
     await tasks.fill("☐ Check mobile layouts");
     assert.match(await page.locator("#evidencePanel").innerText(), /1 task missing/);
     await page.locator("#missingTasks summary").click();

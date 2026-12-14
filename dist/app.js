@@ -1068,12 +1068,33 @@ function drawEvidence() {
   missingRows.replaceChildren();
   function showMissing() {
     if ((!missing.open && absent.length > 12) || missingRows.childElementCount) return;
+    // Match the first line separately so an indented note cannot turn a
+    // still-present task into a duplicate through the restore action.
+    const edited = new Map();
+    const checklist = el("checklist");
+    let offset = 0;
+    for (const entry of lines) {
+      const start = checklist.value.indexOf(entry, offset);
+      offset = start + entry.length;
+      if (entry.includes("\n")) edited.set(entry.split("\n", 1)[0], {start, end:offset});
+    }
     for (const line of absent) {
       const row = element("div",undefined,"missing-row");
+      const match = edited.get(line.split("\n", 1)[0]);
+      if (match) {
+        const review = element("button","Review edited task","secondary");
+        row.append(element("strong",line.slice(2)),review);
+        review.onclick = () => {
+          checklist.focus();
+          checklist.setSelectionRange(match.start, match.end);
+          notify("This task has additional or changed lines. Check the highlighted entry before editing.");
+        };
+        missingRows.append(row);
+        continue;
+      }
       const restore = element("button","Restore task","secondary");
       row.append(element("strong",line.slice(2)),restore);
       restore.onclick = () => {
-        const checklist = el("checklist");
         checklist.value = addChecklist(checklist.value,line);
         recordDecision("Restored checklist entry — " + line.slice(2));
         refreshDraft();
@@ -1140,7 +1161,7 @@ function drawEvidence() {
   };
   showBatch();
   el("evidenceCount").textContent = absent.length
-    ? [linked + " matched", lines.length > linked ? (lines.length - linked) + " to check" : "", absent.length + " missing"].filter(Boolean).join(" · ")
+    ? [linked + " matched", lines.length > linked ? (lines.length - linked) + " to check" : "", absent.length + " missing or edited"].filter(Boolean).join(" · ")
     : linked + " of " + lines.length + " matched";
   el("evidenceCount").classList.toggle("needs-check", Boolean(absent.length || linked < lines.length));
   el("evidenceHint").textContent = !lines.length && !absent.length ? "Add a confirmed deliverable to see its source."
