@@ -343,6 +343,21 @@ test("approval gates and informal exclusions do not become launch commitments", 
 });
 
 test("inline conditional choices retain exact evidence and avoid treating questions as scope", () => {
+  for (const chain of [
+    "If approved, add a shop. Otherwise use a gallery. Otherwise use a blog.",
+    "If funded, add a shop, otherwise add a gallery. Else add a blog.",
+    "If funded, add a shop; else use a gallery; if not, add a blog.",
+    "If funded, add a shop, else use a gallery, otherwise add a blog."
+  ]) {
+    const source = "Build a portfolio. " + chain + " If ready, add a map. Otherwise use a link.";
+    const result = review(source);
+    assert.deepEqual(result.items,["Build a portfolio"]);
+    assert.deepEqual(result.conditional.map(c => c.options),[["add a map","use a link"]]);
+    const f = result.findings.find(f => f.label === "Multiple fallback options");
+    assert.equal(source.slice(f.start,f.end),chain);
+    assert.equal(f.quote,chain);
+    assert.match(result.questions[0].text,/Which fallback.*shop.*gallery.*blog/);
+  }
   const source = "If funding clears, build a booking page, otherwise add a contact form. Build a gallery.";
   const result = review(source);
   assert.deepEqual(result.items, ["Build a gallery"]);
