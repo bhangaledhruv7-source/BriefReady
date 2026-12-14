@@ -343,6 +343,7 @@ function selectedScopeLine(decision, option) {
   return "Selected launch option — " + option + " (Decision " + number + ", " + branch + " for “If " + decision.condition + "”)";
 }
 function chooseScopeOption(decision, index) {
+  const reopen = index === null;
   const option = decision.options[index];
   const selected = decision.findings[index];
   const previous = decision.findings.find(finding => finding.items.includes(decision.chosen));
@@ -350,7 +351,7 @@ function chooseScopeOption(decision, index) {
   const checklist = el("checklist");
   const nextItem = "☐ " + option;
   const previousItem = "☐ " + decision.chosen;
-  const nextLine = selectedScopeLine(decision, option);
+  const nextLine = reopen ? null : selectedScopeLine(decision, option);
   const lines = brief.value.split("\n");
   const items = checklist.value.split("\n");
   if (previous) {
@@ -359,6 +360,11 @@ function chooseScopeOption(decision, index) {
     const itemIndex = items.indexOf(previousItem);
     const removeItem = conditionalChecklistEntries.has(decision.chosen) &&
       !hasOtherSource(decision.chosen, previous);
+    if (reopen && (lines.indexOf("Open decisions") < 0 ||
+        lines.indexOf("Open decisions") !== lines.lastIndexOf("Open decisions"))) {
+      notify("Restore the Open decisions heading before reopening this choice.");
+      return;
+    }
     if (lineIndex < 0 || lineIndex !== lines.lastIndexOf(previousLine) ||
         (removeItem && (itemIndex < 0 || itemIndex !== items.lastIndexOf(previousItem) ||
           !checklistEntries(checklist.value).includes(previousItem)))) {
@@ -369,8 +375,34 @@ function chooseScopeOption(decision, index) {
       items.splice(itemIndex, 1);
       conditionalChecklistEntries.delete(decision.chosen);
     }
-    lines[lineIndex] = nextLine;
     previous.items = [];
+    if (reopen) {
+      const oldChoice = decision.chosen;
+      lines.splice(lineIndex, decision.addedSeparator && lines[lineIndex + 1] === "" ? 2 : 1);
+      const heading = lines.indexOf("Open decisions");
+      if (lines[0] === "Confirmed details" && !lines.slice(1,heading).some(line => line.trim())) {
+        lines.splice(1, 0, emptyDetails);
+      }
+      const positions = draftPositions(lines);
+      const openStart = lines.indexOf("Open decisions");
+      const next = analysis.findings.find(f => f.id > decision.findings[1].id &&
+        f.status !== "Confirmed" && positions.get(f) > openStart);
+      for (const f of decision.findings) {
+        f.status = "Unclear";
+        f.label = "Conditional scope";
+      }
+      lines.splice(next ? positions.get(next) : lines.length, 0, ...decision.findings.map(unresolvedLine));
+      decision.chosen = undefined;
+      brief.value = lines.join("\n");
+      checklist.value = items.join("\n");
+      recordDecision("Reopened decision for “If " + decision.condition + "” — " + oldChoice);
+      drawConditions(decision);
+      drawFindings();
+      refreshDraft();
+      notify("Decision reopened. Both options are back in the brief for review.");
+      return;
+    }
+    lines[lineIndex] = nextLine;
     brief.value = lines.join("\n");
   } else {
     const positions = draftPositions(lines);
@@ -380,6 +412,8 @@ function chooseScopeOption(decision, index) {
       return;
     }
     for (const index of targets.sort((a,b) => b - a)) lines.splice(index, 1);
+    decision.addedSeparator = lines.includes("Open decisions") &&
+      !(lines[0] === "Confirmed details" && lines[1] === emptyDetails);
     brief.value = insertBriefLine(lines.join("\n"), nextLine, false);
   }
   for (const finding of decision.findings) {
@@ -413,10 +447,12 @@ function drawConditions(focusDecision) {
     if (decision.chosen) {
       const result = element("p", "Selected for launch: " + decision.chosen, "note");
       result.tabIndex = -1;
-      group.append(result);
+      const reopen = element("button", "Reopen decision", "link");
+      reopen.onclick = () => chooseScopeOption(decision, null);
+      group.append(result, reopen);
     }
     container.append(group);
-    if (decision === focusDecision) group.querySelector("[tabindex]").focus();
+    if (decision === focusDecision) (group.querySelector("[tabindex]") || group.querySelector("button")).focus();
   }
 }
 function replyPlan(question, reply, include) {
