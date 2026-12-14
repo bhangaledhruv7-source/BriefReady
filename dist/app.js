@@ -809,7 +809,10 @@ function runReview() {
   drawConditions();
   refreshDraft();
   (raw === judgeSample ? el("walkthroughHeading") : el("review-heading")).focus();
-  notify("Review ready. You can now edit and copy the brief.");
+  // Focus and the finding count announce the review. Keep the viewport
+  // clear for the first action, especially on small screens.
+  clearTimeout(timer);
+  el("notice").textContent = "";
 }
 async function copy(text, button) {
   try {

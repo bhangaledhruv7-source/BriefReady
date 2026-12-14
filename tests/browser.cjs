@@ -677,6 +677,9 @@ async function check() {
     await page.setViewportSize({width:375, height:812});
     await page.locator("#request").fill("If funding clears, build a booking page, otherwise add a contact form.");
     await page.locator("#review").click();
+    assert.equal(await page.locator("#notice").innerText(),"");
+    assert.match(await page.locator("#total").innerText(),/findings/);
+    assert.equal(await page.locator("#review-heading").getAttribute("aria-describedby"),"total");
     assert.equal(await page.locator("#conditions fieldset").count(), 1);
     assert.equal(await page.locator("#checklist").inputValue(), "");
     await page.getByRole("button", {name:"Otherwise: add a contact form"}).click();
@@ -1310,6 +1313,7 @@ async function check() {
       page.locator("#freshDemo").click()
     ]);
     await demo.locator("#guideNext").waitFor({state:"visible",timeout:8000});
+    assert.equal(await demo.locator("#notice").textContent(),"");
     assert.equal(new URL(demo.url()).search,"?demo=round3");
     assert.equal(await demo.evaluate(() => window.opener === null),true);
     assert.equal(await demo.locator("#guideCount").textContent(),"0 of 3");
