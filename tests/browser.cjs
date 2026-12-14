@@ -1431,6 +1431,20 @@ async function check() {
         assert.equal(await tasks.inputValue(),"☐ Build a community directory.");
       }
     }
+    await page.reload();
+    await requestInput.fill("We need something for our neighborhood.");
+    await page.locator("#review").click();
+    const third = page.locator(".question").nth(2);
+    await third.locator("summary").click();
+    const restoredId = await third.locator("details textarea").getAttribute("id");
+    await third.locator("details textarea").fill("Priya will provide the content.");
+    await third.getByRole("button",{name:"Approve reply"}).click();
+    await page.locator("#questions > details summary").click();
+    await page.locator(".question-choice button").first().click();
+    await page.locator("#undoReply").click();
+    assert.equal(await page.evaluate(() => document.activeElement.id),restoredId);
+    assert.equal(await page.locator("#" + restoredId).inputValue(),"Priya will provide the content.");
+    console.log("Passed reply draft recovery after changing question priority.");
     assert.deepEqual(errors, []);
     if (localFile) {
       assert.deepEqual(remoteRequests, []);
