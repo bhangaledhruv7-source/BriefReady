@@ -1408,6 +1408,24 @@ async function check() {
     assert.equal(await draft.inputValue(),venueDraft);
     assert.equal(await tasks.inputValue(),venueTasks + "\n☐ use a contact link");
     console.log("Passed the unaided directory walkthrough with all three commitments.");
+    await page.reload();
+    await requestInput.fill("Build a community directory.");
+    await page.locator("#review").click();
+    for (const type of ["unclear", "deliverable"]) {
+      await page.getByRole("button",{name:"Correct finding"}).click();
+      await page.locator("#correctionType").selectOption(type);
+      await page.getByRole("button",{name:"Save finding"}).click();
+      const firstQuestion = await page.locator(".question > textarea").first().inputValue();
+      if (type === "unclear") {
+        assert.equal(await tasks.inputValue(),"");
+        assert.match(await draft.inputValue(),/No confirmed details identified/);
+        assert.match(firstQuestion,/community directory/);
+      } else {
+        assert.doesNotMatch(firstQuestion,/community directory/);
+        assert.doesNotMatch(await draft.inputValue(),/No confirmed details identified/);
+        assert.equal(await tasks.inputValue(),"☐ Build a community directory.");
+      }
+    }
     assert.deepEqual(errors, []);
     if (localFile) {
       assert.deepEqual(remoteRequests, []);
