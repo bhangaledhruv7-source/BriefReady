@@ -10,10 +10,11 @@
   <script defer src="app.js"></script>
 </head>
 <body>
-  <header class="top"><div class="wrap mast"><a class="brand" href="#workspace"><span class="logo" aria-hidden="true">B</span>BriefReady</a><span class="private">Local workspace</span></div></header>
+  <header class="top"><div class="wrap mast"><a class="brand" href="#workspace"><svg width="35" height="39" viewBox="0 0 35 39" aria-hidden="true"><path fill="#203b2b" d="M2 1h21l9 9v27H2z"/><path fill="#a2c396" d="M23 1v10h9z"/><path stroke="#fffdf6" stroke-width="2" d="M8 10h10M8 16h17"/><path fill="none" stroke="#f5d887" stroke-width="3" d="m9 25 5 5 12-10"/></svg>BriefReady</a><span class="private">Local workspace</span></div></header>
   <main id="workspace" class="wrap">
-    <div class="title-band"><h1>What’s in scope?</h1>
+    <div class="title-band"><h1>What’s in <em>scope<svg viewBox="0 0 180 14" preserveAspectRatio="none" aria-hidden="true"><path d="M2 11Q65 -3 177 6Q95 4 9 13Z" fill="#b65b26"/></svg></em>?</h1>
     <p class="intro">Turn a client message into a brief. Trace each task back to its source before you quote.</p></div>
+    <a class="link" id="previewJump" href="#review-heading">Try changing one word ↓</a>
     <nav id="guideNav" hidden aria-label="Example progress">
       <a class="link" href="#walkthroughHeading">Walkthrough</a>
       <progress id="guideProgress" aria-label="Completed actions" max="3" value="0"></progress>
@@ -36,7 +37,7 @@
           <div class="sample-actions" id="scenarios"></div>
         </details>
         <label for="request">Paste one client request in English</label>
-        <textarea id="request" rows="7" placeholder="Build a gallery. Maybe add a blog. Launch soon." aria-describedby="forwardHint count requestStatus"></textarea>
+        <textarea id="request" rows="7" placeholder="Build a gallery. Maybe add a blog. Launch on 8 March." aria-describedby="forwardHint count requestStatus"></textarea>
         <p id="forwardHint" class="note" role="status"></p>
         <div class="actions"><button class="primary" id="review">Review request</button><span id="count">0 / 16,000</span></div>
         <p id="requestStatus" class="note" role="status"></p>
@@ -52,14 +53,24 @@
           </form></div>
       </section>
       <section class="panel findings-panel" aria-labelledby="review-heading">
-        <div class="section-head"><h2 id="review-heading" tabindex="-1">Findings</h2><span class="meta" id="total">Awaiting request</span></div>
+        <div class="section-head"><h2 id="review-heading" tabindex="-1">Scope preview</h2><span class="meta" id="total">Example</span></div>
         <a id="jumpConditions" class="link finding-action" href="#conditionalHeading" hidden>Resolve conditional scope</a>
         <a id="jumpBrief" class="link" href="#brief" hidden>Edit brief and checklist</a>
         <a id="jumpEvidence" class="link" href="#evidenceTitle" hidden>Check task sources</a>
         <div id="findings">
-          <p class="empty">Example review</p>
-          <blockquote class="sample-quote">“Build a gallery. <mark>Maybe add a blog.</mark> Launch soon.”</blockquote>
-          <dl class="legend"><dt>Confirmed</dt><dd>Gallery goes on the checklist.</dd><dt>Unclear</dt><dd>Should the blog be part of launch?</dd><dt>Missing</dt><dd>Who will supply the images?</dd></dl>
+          <div id="preview">
+            <p class="caption">Select a phrase to trace its impact</p>
+            <div id="phrases" role="group" aria-label="Client wording"></div>
+            <div id="variants" role="group" aria-label="Change the blog request">
+              <button>Maybe</button><button>Add</button><button>Skip</button>
+            </div>
+            <div aria-live="polite" aria-atomic="true">
+              <p id="impact"></p>
+              <div class="caption" id="taskCount"></div>
+              <ul id="miniTasks"></ul>
+            </div>
+            <button class="link" id="openPreview">Review this example →</button>
+          </div>
         </div>
       </section>
     </div>

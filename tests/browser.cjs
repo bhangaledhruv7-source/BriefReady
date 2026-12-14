@@ -30,6 +30,31 @@ async function check() {
     }
     const requestInput = page.getByRole("textbox", {name:"Paste one client request in English"});
     assert.ok(await requestInput.isVisible());
+    await page.setViewportSize({width:375,height:800});
+    await page.locator("#previewJump").click();
+    const miniTasks = page.locator("#miniTasks li");
+    assert.deepEqual(await miniTasks.allTextContents(), ["Build a gallery"]);
+    await page.locator("#variants button").nth(1).click();
+    assert.deepEqual(await miniTasks.allTextContents(), ["Build a gallery","Add a blog"]);
+    await page.locator("#phrases button").last().click();
+    assert.match(await page.locator("#impact").textContent(), /Launch date/);
+    await page.locator("#variants button").last().click();
+    assert.match(await page.locator("#impact").textContent(), /Kept out/);
+    assert.deepEqual(await miniTasks.allTextContents(), ["Build a gallery"]);
+    assert.equal(await requestInput.inputValue(), "");
+    await page.locator("#openPreview").click();
+    assert.match(await requestInput.inputValue(), /Skip the blog/);
+    assert.equal(await page.locator("#checklist").inputValue(), "☐ Build a gallery");
+    await page.setViewportSize({width:1200,height:850});
+    await page.goto(reviewUrl);
+    await page.reload();
+    await requestInput.fill("Build a gallery. Maybe add a shop. Launch on 9 July.");
+    await page.locator("#phrases button").filter({hasText:"Maybe add a shop"}).click();
+    assert.match(await page.locator("#impact").textContent(), /Ask the client/);
+    assert.deepEqual(await miniTasks.allTextContents(), ["Build a gallery"]);
+    await requestInput.fill("a".repeat(1501));
+    await page.locator("#impact").filter({hasText:"complete message"}).waitFor();
+    assert.equal(await page.locator("#openPreview").isVisible(), false);
     const organisersRequest = "Build a modern website quickly";
     await requestInput.fill(organisersRequest);
     const sampleButton = page.getByRole("button", {name:"Try café example"});
@@ -577,6 +602,17 @@ async function check() {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     console.log("Passed all three final-round judge workflows.");
     await page.reload();
+    await requestInput.fill("Build a gallery. If funded, add a shop; else use a contact form.");
+    await page.locator("#review").click();
+    await page.getByRole("button",{name:"Otherwise: use a contact form"}).click();
+    assert.equal(await page.locator("#checklist").inputValue(),"☐ Build a gallery\n☐ use a contact form");
+    await page.locator("#taskSources").getByText("Selected option",{exact:true}).click();
+    await page.locator("#taskSources").getByRole("button",{name:"Show in request"}).click();
+    assert.equal(await page.locator("#source mark").textContent(),"else use a contact form.");
+    await page.getByRole("button",{name:"Then: add a shop"}).click();
+    assert.equal(await page.locator("#checklist").inputValue(),"☐ Build a gallery\n☐ add a shop");
+    console.log("Passed else fallback, exact evidence and branch switching.");
+    await page.reload();
     await page.locator(".examples summary").click();
     await page.getByRole("button", {name:"Expanding scope"}).click();
     await page.locator("#review").click();
@@ -924,6 +960,24 @@ async function check() {
     await page.locator("#compareDraft").click();
     assert.match(await changes.innerText(), /No lines added/);
     console.log("Passed draft comparison, duplicate counts, export privacy and fresh review reset.");
+    await page.reload();
+    await requestInput.fill("Build a gallery. Launch soon.");
+    await page.locator("#review").click();
+    const firstDateDraft = await draft.inputValue();
+    const firstDateRow = page.locator(".question").first();
+    await firstDateRow.locator("summary").click();
+    for (const invalid of ["Launch on 31 June.", "Maybe 15 June.", "Launch on 10 or 12 June."]) {
+      await firstDateRow.getByLabel("Client’s reply").fill(invalid);
+      await firstDateRow.getByRole("button",{name:"Approve reply"}).click();
+      assert.equal(await draft.inputValue(),firstDateDraft);
+      assert.match(await firstDateRow.locator(".reply-preview").textContent(),/one confirmed launch date/);
+    }
+    await firstDateRow.getByLabel("Client’s reply").fill("Launch on 30 June.");
+    await firstDateRow.getByRole("button",{name:"Approve reply"}).click();
+    assert.match(await draft.inputValue(), /Launch on 30 June/);
+    await page.locator("#undoReply").click();
+    assert.equal(await draft.inputValue(),firstDateDraft);
+    console.log("Passed first launch-date clarification, validation and undo.");
     assert.deepEqual(errors, []);
     if (localFile) {
       assert.deepEqual(remoteRequests, []);

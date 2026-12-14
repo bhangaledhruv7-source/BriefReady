@@ -4,6 +4,8 @@
 
 ## Round 3 judge walkthrough
 
+**Try a wording change first.** In Scope preview, switch from **Maybe** to **Add** to **Skip**. Watch the blog enter and leave the checklist. Select the launch date to see why it belongs in the brief. Paste your own request to use the same preview locally. It shows up to six phrases and four tasks for messages up to 1,500 characters. The full review accepts 16,000.
+
 Open `dist/index.html` in a fresh tab and choose **Try final-round example**. No account, installation or server is needed. If the hosted version only fills the request, choose **Review request** and follow the manual controls below.
 
 1. **Correct the source.** Choose **Select map phrase**, or select “browse the stall map” in Reviewed source and click **Use selected text**. Choose **Confirmed launch deliverable** and **Save finding**. Check that the highlighted text appears in both the brief and checklist.
@@ -70,7 +72,7 @@ The local Round 3 build passed **35 Node tests**. Two parameterized tests includ
 
 The offline Edge suite checks the guided example at 360 px, follow-up approval and PDF generation at 375 px, keyboard navigation, repeated phrases, ambiguous edits and undo. The tests also cover an immediate withdrawal such as “Build a gallery. Actually, skip it.”
 
-**Limits.** The reviewer handles explicit adjacent and inline English If/Otherwise branches. Nested conditions, ambiguous references and paraphrases need manual review. Checklist comparisons use wording. Undo applies only to the latest approval and stops if the affected text cannot be identified safely.
+**Limits.** The reviewer handles explicit adjacent and inline English branches using “if” with “otherwise” or “else”. Questions and identical alternatives stay open for clarification. Nested conditions, ambiguous references and paraphrases need manual review. Checklist comparisons use wording. Undo applies only to the latest approval and stops if the affected text cannot be identified safely.
 
 “I can send the photos” leaves content delivery open and generates a supplier question. “The client will supply the images” records a commitment and links it to the client's wording.
 

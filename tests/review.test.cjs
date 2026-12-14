@@ -338,4 +338,20 @@ test("inline conditional choices retain exact evidence and avoid treating questi
     "If funding clears, build a booking page", "otherwise add a contact form."
   ]);
   assert.equal(review("If funding clears, build a booking page, otherwise add a contact form?").conditional.length, 0);
+  for (const ambiguous of [
+    "If approved, add a shop? Otherwise use a link.",
+    "If approved, add a shop. Otherwise ADD  A SHOP.",
+    "If approved, add a shop, else use a link, otherwise add a blog."
+  ]) {
+    const uncertain = review(ambiguous);
+    assert.equal(uncertain.conditional.length, 0, ambiguous);
+    assert.deepEqual(uncertain.items, [], ambiguous);
+  }
+  for (const join of [", else ", ". Else, ", "; else "]) {
+    const text = "Build a gallery. If funded, add a shop" + join + "use a contact form.";
+    const grouped = review(text);
+    assert.deepEqual(grouped.items, ["Build a gallery"]);
+    assert.deepEqual(grouped.conditional[0].options, ["add a shop", "use a contact form"]);
+    for (const f of grouped.conditional[0].findings) assert.equal(text.slice(f.start,f.end), f.quote);
+  }
 });
