@@ -685,6 +685,15 @@ async function check() {
     assert.equal(await tasks.inputValue(), "");
     await page.getByRole("button",{name:"Save finding"}).click();
     assert.equal(await tasks.inputValue(), "☐ browse the stall map");
+    await tasks.fill("Custom note");
+    assert.equal(await page.locator("#guideCount").textContent(),"0 of 3");
+    assert.match(await page.locator("#guideSourceResult").textContent(), /Missing or reworded/);
+    await page.getByRole("button",{name:"Check map task"}).click();
+    assert.equal(await page.evaluate(() => document.activeElement.parentElement.id),"missingTasks");
+    await page.getByRole("button",{name:"Restore task"}).click();
+    assert.equal(await tasks.inputValue(),"Custom note\n☐ browse the stall map");
+    assert.equal(await page.locator("#guideCount").textContent(),"1 of 3");
+    await tasks.fill("☐ browse the stall map");
     await page.locator("#guideNext").click();
     assert.equal(await page.evaluate(() => document.activeElement.id), "conditionalHeading");
     assert.ok(await page.locator("#conditionalHeading").evaluate(h => h.getBoundingClientRect().top >= document.querySelector("#guideNav").getBoundingClientRect().bottom));
@@ -713,7 +722,11 @@ async function check() {
     assert.match(await evidence.locator(".unlinked").innerText(), /Custom analytics/);
     await tasks.fill(tracedTasks + "\n☐ use an email link");
     assert.equal(await evidence.locator(".unlinked").count(),2);
+    assert.equal(await page.locator("#guideCount").textContent(),"1 of 3");
+    await page.getByRole("button",{name:"Check scope task"}).click();
+    assert.equal(await page.evaluate(() => document.activeElement.id),"checklist");
     await tasks.fill(tracedTasks);
+    assert.equal(await page.locator("#guideCount").textContent(),"2 of 3");
     await page.getByRole("button",{name:"Then: add a booking form"}).click();
     assert.doesNotMatch(await evidence.textContent(), /use an email link/);
     assert.match(await evidence.textContent(), /add a booking form/);

@@ -300,7 +300,7 @@ function saveCorrection(event) {
   drawQuestions();
   showSource(updated);
   recordDecision(updated.status + " · " + updated.label + " — " + quote);
-  updateWalkthrough();
+  refreshDraft();
   notify("Finding saved and draft updated.");
 }
 function selectedScopeLine(decision, option) {
@@ -358,7 +358,7 @@ function chooseScopeOption(decision, index) {
   checklist.value = addChecklist(items.join("\n"), nextItem);
   drawConditions(decision);
   drawFindings();
-  updateWalkthrough();
+  refreshDraft();
   notify("Launch scope updated.");
 }
 function drawConditions(focusDecision) {
@@ -509,7 +509,7 @@ function approve(question, answer, include) {
   drawQuestions();
   const nextAction = el("copyQs").disabled ? el("copyAll") : el("copyQs");
   nextAction.focus();
-  updateWalkthrough();
+  refreshDraft();
   notify("Reply approved and added to the brief.");
 }
 function undoFollowupTasks(value, patch, sharedLines) {
@@ -571,7 +571,7 @@ function undoReply() {
     latestReply = undefined;
     el("replyHistory").hidden = true;
     el("followup").open = true;
-    updateWalkthrough();
+    refreshDraft();
     el("newMessage").focus();
     notify("Additions undone. Review the message again.");
     return;
@@ -592,7 +592,7 @@ function undoReply() {
     answer.closest("details").open = true;
     answer.focus();
   } else el("copyQs").focus();
-  updateWalkthrough();
+  refreshDraft();
   notify("Approval undone. The reply is back in draft.");
 }
 function drawQuestions() {
@@ -697,7 +697,7 @@ function runReview() {
   el("checklist").placeholder = "No launch deliverables confirmed yet.";
   drawQuestions();
   drawConditions();
-  updateWalkthrough();
+  refreshDraft();
   (raw === judgeSample ? el("walkthroughHeading") : el("review-heading")).focus();
   notify("Review ready. You can now edit and copy the brief.");
 }
@@ -875,28 +875,50 @@ el("cancelCorrection").onclick = () => {
 el("sourceCorrection").onsubmit = saveCorrection;
 el("undoReply").onclick = undoReply;
 
-function updateWalkthrough() {
-  refreshDraft();
+function updateWalkthrough(counts) {
   el("judgeWalkthrough").hidden = snapshot !== judgeSample;
   el("guideNav").hidden = snapshot !== judgeSample;
   if (snapshot !== judgeSample) return;
-  const sourceDone = analysis.findings.some(f => f.items.includes("browse the stall map"));
-  el("guideSourceResult").textContent = sourceDone
-    ? "The selected phrase is in the launch checklist." : "";
+  const map = "browse the stall map";
+  const corrected = analysis.findings.some(f => f.items.includes(map));
   const choice = analysis.conditional[0]?.chosen;
-  el("guideConditionResult").textContent = choice ? "Launch option selected: " + choice : "";
+  const issue = item => {
+    if (!item) return "";
+    const count = counts.get("☐ " + item);
+    if (!count) return "Missing or reworded. Check the original task before restoring it.";
+    return count > 1 ? "Duplicate task. Keep one copy in the checklist." : "";
+  };
+  const sourceIssue = issue(corrected && map);
+  const choiceIssue = issue(choice);
+  const sourceDone = corrected && !sourceIssue;
+  const setStatus = (id, text) => {
+    if (el(id).textContent !== text) el(id).textContent = text;
+  };
+  setStatus("guideSourceResult", sourceIssue || (sourceDone ? "The selected phrase is in the launch checklist." : ""));
+  setStatus("guideConditionResult", choiceIssue || (choice ? "Launch option selected: " + choice : ""));
+  function checkTask(item) {
+    if (counts.has("☐ " + item)) {
+      el("checklist").focus();
+      notify("Duplicate task. Keep one copy of “" + item + "”.");
+      return;
+    }
+    el("missingTasks").open = true;
+    el("missingTasks").querySelector("summary").focus();
+  }
   const changeApproved = latestReply?.question?.dateChange;
   el("guideReply").textContent = changeApproved ? "Go to undo" : "Preview a date change";
-  el("guideReplyResult").textContent = changeApproved ? "Date change approved. Undo to restore 8 March."
-    : demoDateRestored ? "Original date restored." : "";
-  const completed = Number(sourceDone) + Number(Boolean(choice)) + Number(demoDateRestored && !changeApproved);
+  setStatus("guideReplyResult", changeApproved ? "Date change approved. Undo to restore 8 March."
+    : demoDateRestored ? "Original date restored." : "");
+  const completed = Number(sourceDone) + Number(Boolean(choice) && !choiceIssue) + Number(demoDateRestored && !changeApproved);
   el("guideProgress").value = completed;
-  el("guideCount").textContent = completed + " of 3";
+  setStatus("guideCount", completed + " of 3");
   el("guideCompare").hidden = completed < 3 && !changeApproved;
   const [label, action] = changeApproved ? ["Undo date change", () => {
       undoReply();
       if (!latestReply && !el("revisionPanel").hidden) toggleComparison(true);
     }]
+    : sourceIssue ? ["Check map task", () => checkTask(map)]
+    : choiceIssue ? ["Check scope task", () => checkTask(choice)]
     : !sourceDone ? ["Select map phrase", () => {
       const phrase = "browse the stall map";
       const start = snapshot.indexOf(phrase);
@@ -910,7 +932,7 @@ function updateWalkthrough() {
     : !choice ? ["Choose scope", () => el("conditionalHeading").focus()]
     : !demoDateRestored ? ["Review date", () => el("guideReply").click()]
     : ["View brief", () => el("brief").focus()];
-  el("guideNext").textContent = label;
+  setStatus("guideNext", label);
   el("guideNext").onclick = action;
 }
 el("guideSource").onclick = () => el("source").focus();
@@ -1094,13 +1116,14 @@ function drawEvidence() {
   el("evidenceCount").classList.toggle("needs-check", Boolean(absent.length || linked < lines.length));
   el("evidenceHint").textContent = !lines.length && !absent.length ? "Add a confirmed deliverable to see its source."
     : "Expand a match to check the wording. Matching text alone doesn’t prove client approval.";
-  return {count: lines.length, missingCount:absent.length};
+  return {count: lines.length, missingCount:absent.length, counts};
 }
 function refreshDraft() {
   if (!analysis) return;
   drawComparisonOfDrafts();
   if (!el("sourceCorrection").hidden) previewCorrection();
-  const {count, missingCount} = drawEvidence();
+  const {count, missingCount, counts} = drawEvidence();
+  updateWalkthrough(counts);
   const checks = el("checks");
   checks.replaceChildren();
   const add = (title, status, ok) => {
@@ -1164,7 +1187,7 @@ function drawComparison() {
     el("lastReply").textContent = "Approved additions — " + items.join(", ");
     recordDecision(el("lastReply").textContent);
     el("replyHistory").hidden = false;
-    updateWalkthrough();
+    refreshDraft();
     el("undoReply").focus();
     notify("Selected additions approved. Other requests are unchanged.");
   };
