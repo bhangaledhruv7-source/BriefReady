@@ -518,7 +518,7 @@ async function check() {
     await brief.fill((await brief.inputValue()) + manualBrief);
     await page.getByRole("button", {name:"Preview a date change"}).click();
     const dateAnswer = page.locator("details[open]").getByLabel("Client’s reply");
-    for (const unclearDate of ["We are still deciding.", "Maybe 11 March.", "Either 11 March or 14 March.", "Publish on 31 April.", "Launch 11–15 March."]) {
+    for (const unclearDate of ["We are still deciding.", "Maybe 11 March.", "Either 11 March or 14 March.", "Publish on 31 April.", "Launch 11–15 March.", "Launch after 11 March.", "Launch 11 March at the earliest."]) {
       await dateAnswer.fill(unclearDate);
       assert.match(await page.locator(".reply-preview:visible").textContent(), /one confirmed launch date/);
       await page.locator("details[open]").getByRole("button", {name:"Approve reply"}).click();
@@ -977,7 +977,7 @@ async function check() {
     const firstDateDraft = await draft.inputValue();
     const firstDateRow = page.locator(".question").first();
     await firstDateRow.locator("summary").click();
-    for (const invalid of ["Launch on 31 June.", "Maybe 15 June.", "Launch on 10 or 12 June."]) {
+    for (const invalid of ["Launch on 31 June.", "Maybe 15 June.", "Launch on 10 or 12 June.", "Launch before Friday."]) {
       await firstDateRow.getByLabel("Client’s reply").fill(invalid);
       await firstDateRow.getByRole("button",{name:"Approve reply"}).click();
       assert.equal(await draft.inputValue(),firstDateDraft);
