@@ -702,6 +702,11 @@ async function check() {
     const beforeDemoDate = await draft.inputValue();
     await page.locator("#guideNext").click();
     assert.equal(await dateAnswer.inputValue(), "Launch on 11 March.");
+    await dateAnswer.fill("Launch on March 8th.");
+    assert.doesNotMatch(await page.locator(".reply-preview:visible").textContent(),/conflict|one confirmed launch date/i);
+    await dateAnswer.fill("Launch on March 11th, 2027.");
+    assert.match(await page.locator(".reply-preview:visible").textContent(),/8 March → March 11th, 2027/);
+    await dateAnswer.fill("Launch on 11 March.");
     assert.match(await page.locator(".reply-preview:visible").textContent(), /8 March → 11 March/);
     assert.equal(await draft.inputValue(), beforeDemoDate);
     await dateAnswer.fill("Launch on 14 March.");

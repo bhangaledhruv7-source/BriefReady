@@ -58,6 +58,14 @@ test("60 synthetic follow-ups across ten feature phrases and six request pattern
 });
 
 test("launch changes reject impossible dates and partial ranges", () => {
+  for (const date of ["May 5th, 2027", "March 11th", "July 22nd", "23rd August", "January 31st", "February 29th, 2028"]) {
+    assert.equal(definiteReplyDate("Launch on " + date + "."),date);
+  }
+  for (const date of ["11st March", "12nd May", "April 31st", "February 29th, 2027", "May 13rd", "March 11th–15th"]) {
+    assert.equal(definiteReplyDate("Launch on " + date + "."),undefined,date);
+  }
+  const equivalent = review("Launch on March 11th, 2027. Publish on 11 March 2027.");
+  assert.equal(equivalent.findings.filter(f => f.field === "schedule" && f.status === "Confirmed").length,2);
   for (const text of ["Launch after 8 March.", "Launch before Friday.", "Launch from 12 July onwards.",
     "Earliest launch is 8 March.", "Launch 8 March at the earliest.", "Launch as early as 8 March."]) {
     assert.equal(definiteReplyDate(text), undefined, text);
