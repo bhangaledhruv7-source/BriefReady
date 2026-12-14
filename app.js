@@ -827,6 +827,9 @@ function updateRequestState() {
   if (!analysis) previewTimer = setTimeout(previewRequest, 180);
   const request = el("request");
   const raw = request.value;
+  const hasDraft = Boolean(analysis || raw.trim());
+  el("round3Sample").hidden = hasDraft;
+  el("freshDemo").hidden = !hasDraft;
   const overLimit = raw.length > requestLimit;
   const hasForward = !overLimit && /^[ \t]*(?:-+[ \t]*(?:forwarded message|original message)[ \t]*-+|begin forwarded message:)[ \t]*\r?$/im.test(raw);
   const hint = hasForward ? "This looks like an email thread. Keep the message you want to review and remove earlier requests so their dates and deliverables stay out of the brief." : "";
@@ -862,7 +865,7 @@ function loadSample(text, name) {
 }
 el("sample").onclick = () => loadSample(sample, "café");
 el("round3Sample").onclick = () => {
-  if (analysis || el("request").value.trim()) return loadSample(judgeSample, "final round");
+  if (analysis || el("request").value.trim()) return el("freshDemo").click();
   loadSample(judgeSample, "final round");
   runReview();
 };
@@ -1277,3 +1280,7 @@ el("printBrief").onclick = () => {
   preparePrint();
   window.print();
 };
+// Only the fixed example can be launched by URL. Drafts stay in their own tab.
+if (new URLSearchParams(location.search).get("demo") === "round3" && !el("request").value) {
+  el("round3Sample").click();
+}
