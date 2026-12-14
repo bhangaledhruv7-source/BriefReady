@@ -1222,22 +1222,30 @@ function refreshDraft() {
 el("checklist").oninput = el("brief").oninput = refreshDraft;
 
 const comparisonLabels = {new:"Possible addition", existing:"Already listed", review:"Review manually"};
+let pendingComparison;
 function drawComparison() {
   const box = el("comparison");
   const message = el("newMessage").value.trim();
   const current = el("checklist").value;
+  // Brief edits do not change the proposed tasks. A changed checklist can
+  // invalidate individual picks, and a new client message resets every pick.
+  const prior = pendingComparison?.message === message ? pendingComparison : undefined;
+  if (prior?.current === current) return;
   const rows = BriefReady.compareScope(message, current);
+  const eligible = new Set(rows.filter(row => row.kind === "new").map(row => row.text));
+  const selected = new Set([...(prior?.selected || [])].filter(item => eligible.has(item)));
+  pendingComparison = {message, current, selected};
   box.replaceChildren();
   el("changeActions").hidden = !rows.length;
-  el("acceptItems").disabled = true;
+  el("acceptItems").disabled = !selected.size;
   if (!rows.length) return;
   box.append(element("p", "Matches use wording, not meaning. Select only agreed additions. Dates and removals need separate review.", "note"));
-  const selected = new Set();
   for (const row of rows) {
     const line = element(row.kind === "new" ? "label" : "p", undefined, "comparison-line");
     if (row.kind === "new") {
       const input = element("input");
       input.type = "checkbox";
+      input.checked = selected.has(row.text);
       input.onchange = () => {
         if (input.checked) selected.add(row.text);
         else selected.delete(row.text);
@@ -1256,6 +1264,7 @@ function drawComparison() {
     const items = [...selected];
     const after = insertBriefLine(before, items.map(item => "Approved addition — " + item).join("\n"), false);
     const next = items.reduce((draft,item) => addChecklist(draft, "☐ " + item), current);
+    pendingComparison = undefined;
     latestReply = {followup:message, brief:textPatch(before,after), checklist:textPatch(current,next), removals:[]};
     latestReply.evidence = {items, label:"Approved follow-up", quote:message};
     analysis.approvals.push(latestReply.evidence);
