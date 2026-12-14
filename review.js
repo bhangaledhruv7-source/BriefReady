@@ -28,7 +28,7 @@
     return /^(?:(?:you|us)\s+)?(?:(?:all|a|an|the|our|your|my|their|some|existing|final|edited|new|updated|brand|menu|website|site|product|event|staff|profile|downloadable|original|written)\s+)*$/i.test(object.slice(0, material.index));
   }
   const launch = /\b(?:launch|go live|go-live|publish|live by|release date|deadline)\b/i;
-  const date = /\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|(?:\d{1,2}(?:st|nd|rd|th)?\s+)?(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:\s+\d{1,2})?|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|next week)\b/i;
+  const date = /\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|(?:\d{1,2}(?:st|nd|rd|th)?\s+)?(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:\s+\d{1,2}(?:st|nd|rd|th)?)?|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|next week)\b/i;
   const acceptance = /\b(?:sign[- ]?off|acceptance criteria|approved (?:when|by)|complete when|done when)\b/i;
   const budgetSubject = /^(?:(?:our|the|my)\s+)?(?:project\s+)?budget\b(?=\s*(?:[:?.!]|$|(?:is|was|of|could|might|may|will|has|should|needs)\b))/i;
   const statedBudget = /^(?:(?:our|the|my)\s+)?(?:project\s+)?budget\s*(?::|is\b|of\b)\s*(?:(?:capped at|up to|at most)\s+)?(?:INR|USD|EUR|GBP|[$£€₹])\s*\d+(?:,\d{2,3})*(?:\.\d{1,2})?[.!]?$/i;
@@ -388,6 +388,12 @@
     const month = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ").indexOf(value.match(/[a-z]{3}/i)[0].toLowerCase()) + 1;
     const year = suffix.match(/^,?\s+(\d{4})\b/);
     if (numbers.length !== 1 || !validDay(numbers[0], month, Number(year?.[1]))) return undefined;
+    const ordinal = value.match(/\d(st|nd|rd|th)\b/i);
+    if (ordinal) {
+      const day = numbers[0];
+      const expected = day >= 11 && day <= 13 ? "th" : ({1:"st", 2:"nd", 3:"rd"})[day % 10] || "th";
+      if (ordinal[1].toLowerCase() !== expected) return undefined;
+    }
     return year ? value + year[0] : value;
   }
   function compareScope(message, checklist) {
