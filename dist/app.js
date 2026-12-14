@@ -977,9 +977,11 @@ function updateWalkthrough(counts) {
   }
   const dateApproved = latestReply?.question?.dateChange;
   const sameDate = dateApproved && !latestReply.changedDate;
-  el("guideReply").textContent = dateApproved ? "Go to undo" : "Preview a date change";
+  const dateUnavailable = !dateApproved && !walkthroughDate();
+  setStatus("guideReply", dateApproved ? "Go to undo" : dateUnavailable ? "Open a fresh demo in a new tab" : "Preview a date change");
   setStatus("guideReplyResult", sameDate ? "8 March was reconfirmed. Undo this reply and try 11 March."
     : dateApproved ? "Date change approved. Undo to restore 8 March."
+    : dateUnavailable ? "The original launch date is no longer available for this step. Your edits will stay in this tab."
     : demoDateRestored ? "Original date restored." : "");
   const completed = Number(sourceDone) + Number(Boolean(choice) && !choiceIssue) + Number(demoDateRestored && !dateApproved);
   el("guideProgress").value = completed;
@@ -1001,17 +1003,21 @@ function updateWalkthrough(counts) {
       }
     }]
     : !choice ? ["Choose scope", () => el("conditionalHeading").focus()]
+    : dateUnavailable && !demoDateRestored ? ["New demo tab ↗", () => el("freshDemo").click()]
     : !demoDateRestored ? ["Review date", () => el("guideReply").click()]
     : ["View brief", () => el("brief").focus()];
   syncGuideAction();
 }
 el("guideSource").onclick = () => el("source").focus();
+function walkthroughDate() {
+  return analysis.findings.find(f => f.field === "schedule" && f.status === "Confirmed" && !f.reply);
+}
 el("guideReply").onclick = () => {
   if (latestReply?.question?.dateChange) {
     el("undoReply").focus();
     return;
   }
-  const date = analysis.findings.find(f => f.field === "schedule" && f.status === "Confirmed" && !f.reply);
+  const date = walkthroughDate();
   if (date) {
     const firstPreview = !analysis.questions.some(q => q.id === date.id);
     el("change-date-" + date.id).click();
@@ -1021,7 +1027,7 @@ el("guideReply").onclick = () => {
       answer.dispatchEvent(new Event("input", {bubbles:true}));
     }
   }
-  else notify("The launch date finding has changed. Load the final-round example in a fresh tab to repeat the walkthrough.");
+  else el("freshDemo").click();
 };
 
 function recordDecision(text) {

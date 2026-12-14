@@ -1214,6 +1214,21 @@ async function check() {
     await demo.getByRole("button",{name:"Save map task"}).click();
     assert.equal(await demo.locator("#checklist").inputValue(),"☐ browse the stall map");
     assert.equal(await demo.locator("#guideCount").textContent(),"1 of 3");
+    await demo.getByRole("button",{name:"Otherwise: use an email link"}).click();
+    await demo.locator(".finding").filter({hasText:"Launch on 8 March."}).getByRole("button",{name:"Correct finding"}).click();
+    await demo.locator("#correctionType").selectOption("unclear");
+    await demo.getByRole("button",{name:"Save finding"}).click();
+    const editedDemo = await demo.locator("#brief").inputValue();
+    assert.match(await demo.locator("#guideReplyResult").innerText(),/edits will stay/);
+    const [fresh] = await Promise.all([
+      context.waitForEvent("page"),
+      demo.getByRole("button",{name:/New demo tab/}).click()
+    ]);
+    await fresh.locator("#guideNext").waitFor({state:"visible",timeout:8000});
+    assert.equal(await fresh.locator("#guideCount").textContent(),"0 of 3");
+    assert.equal(await fresh.getByRole("button",{name:"Record a launch date change"}).count(),1);
+    assert.equal(await demo.locator("#brief").inputValue(),editedDemo);
+    await fresh.close();
     await demo.close();
     assert.equal(await requestInput.inputValue(),personalRequest);
     assert.equal(await draft.inputValue(),personalDraft);
