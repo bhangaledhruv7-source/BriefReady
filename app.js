@@ -506,7 +506,7 @@ function approve(question, answer, include) {
   if (!reply) { answer.focus(); notify("Enter the client’s reply before approving it."); return; }
   const plan = replyPlan(question, reply, include.checked);
   if (plan.error) { notify(plan.error); return; }
-  latestReply = {question, resolved:plan.resolved,
+  latestReply = {question, resolved:plan.resolved, changedDate:Boolean(plan.conflict),
     brief:plan.briefPatch, removals:plan.removals, checklist:textPatch(el("checklist").value, plan.checklist)};
   if (include.checked) {
     latestReply.evidence = {items:[reply], label:"Approved reply", quote:reply, context:plan.linkedQuestion};
@@ -608,7 +608,7 @@ function undoReply() {
     delete finding.linkedQuestion;
   }
   const id = latestReply.question.id;
-  if (latestReply.question.dateChange) demoDateRestored = true;
+  if (latestReply.changedDate) demoDateRestored = true;
   latestReply = undefined;
   el("replyHistory").hidden = true;
   drawFindings();
@@ -671,6 +671,9 @@ function drawQuestions() {
         return;
       }
       if (plan.conflict) preview.append(element("p", plan.conflict));
+      else if (q.dateChange) preview.append(element("p", snapshot === judgeSample
+        ? "Same launch date. Try 11 March to see a date change and undo it."
+        : "Same launch date. Approval records the new wording."));
       preview.append(element("p", plan.decision, "quote"),
         element("p", plan.checklist !== el("checklist").value ? "Checklist: add this reply as a launch item." : "Checklist: no change."));
       for (const row of BriefReady.compareScope(answer.value, el("checklist").value)) {
@@ -958,15 +961,17 @@ function updateWalkthrough(counts) {
     el("missingTasks").open = true;
     el("missingTasks").querySelector("summary").focus();
   }
-  const changeApproved = latestReply?.question?.dateChange;
-  el("guideReply").textContent = changeApproved ? "Go to undo" : "Preview a date change";
-  setStatus("guideReplyResult", changeApproved ? "Date change approved. Undo to restore 8 March."
+  const dateApproved = latestReply?.question?.dateChange;
+  const sameDate = dateApproved && !latestReply.changedDate;
+  el("guideReply").textContent = dateApproved ? "Go to undo" : "Preview a date change";
+  setStatus("guideReplyResult", sameDate ? "8 March was reconfirmed. Undo this reply and try 11 March."
+    : dateApproved ? "Date change approved. Undo to restore 8 March."
     : demoDateRestored ? "Original date restored." : "");
-  const completed = Number(sourceDone) + Number(Boolean(choice) && !choiceIssue) + Number(demoDateRestored && !changeApproved);
+  const completed = Number(sourceDone) + Number(Boolean(choice) && !choiceIssue) + Number(demoDateRestored && !dateApproved);
   el("guideProgress").value = completed;
   setStatus("guideCount", completed + " of 3");
-  el("guideCompare").hidden = completed < 3 && !changeApproved;
-  guideStep = changeApproved ? ["Undo date change", () => {
+  el("guideCompare").hidden = completed < 3 && !dateApproved;
+  guideStep = dateApproved ? [sameDate ? "Undo reply" : "Undo date change", () => {
       undoReply();
       if (!latestReply && !el("revisionPanel").hidden) toggleComparison(true);
     }]
