@@ -131,14 +131,26 @@ function captureSelection() {
   return {start, end:start + trimmed.length};
 }
 function openCorrection(span, finding) {
-  correction = {span, finding};
+  const type = el("correctionType");
+  if (!el("sourceCorrection").hidden) {
+    const same = correction.span.start === span.start && correction.span.end === span.end;
+    if (same || (type.value !== correction.initialType &&
+        !window.confirm("Discard the unsaved classification and edit the other phrase?"))) {
+      markSource(correction.span);
+      el("returnFinding").hidden = true;
+      type.focus();
+      return;
+    }
+  }
+  const initialType = !finding || finding.items.length ? "deliverable" : (finding.status === "Confirmed" ? "detail" : "unclear");
+  correction = {span, finding, initialType};
   markSource(span);
   el("returnFinding").hidden = true;
   el("correctionQuote").textContent = snapshot.slice(span.start, span.end);
-  el("correctionType").value = !finding || finding.items.length ? "deliverable" : (finding.status === "Confirmed" ? "detail" : "unclear");
+  type.value = initialType;
   el("sourceCorrection").hidden = false;
   previewCorrection();
-  el("correctionType").focus();
+  type.focus();
 }
 const emptyDetails = "No confirmed details identified.";
 function insertBriefLine(text, line, open) {
