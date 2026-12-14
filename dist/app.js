@@ -669,12 +669,15 @@ function undoReply() {
   }
   recordDecision("Undid “" + el("lastReply").textContent + "”");
   if (latestReply.followup) {
+    const message = el("newMessage");
+    if (!message.value.trim()) message.value = latestReply.followup;
+    const newerDraft = message.value.trim() !== latestReply.followup;
     latestReply = undefined;
     el("replyHistory").hidden = true;
     el("followup").open = true;
     refreshDraft();
-    el("newMessage").focus();
-    notify("Additions undone. Review the message again.");
+    message.focus();
+    notify(newerDraft ? "Additions undone. Your newer message is unchanged." : "Additions undone. Review the message again.");
     return;
   }
   latestReply.question.closed = false;

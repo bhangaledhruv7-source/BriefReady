@@ -835,6 +835,7 @@ async function check() {
     await page.locator("#newMessage").fill("Please add a calendar.");
     await page.locator("#undoReply").click();
     assert.equal(await page.locator("#newMessage").inputValue(), "Please add a calendar.");
+    assert.match(await page.locator("#notice").textContent(),/newer message is unchanged/);
     assert.equal(await draft.inputValue(), baseline[0] + "\nKeep this edit");
     assert.equal(await tasks.inputValue(), baseline[1]);
     assert.match(await page.locator("#events").textContent(), /Undid/);
@@ -1236,7 +1237,12 @@ async function check() {
     assert.equal(await tasks.inputValue(),editedBatch);
     assert.equal(await draft.inputValue(),withNote + "\nApproved addition — a blog");
     await draft.fill(withNote);
+    await page.locator("#newMessage").fill("");
     await page.locator("#undoReply").click();
+    assert.equal(await page.locator("#newMessage").inputValue(),"Add a blog and a booking form.");
+    assert.equal(await page.locator("#comparison input").count(),2);
+    assert.equal(await page.locator("#comparison input:checked").count(),0);
+    assert.ok(await page.locator("#acceptItems").isDisabled());
     assert.equal(await draft.inputValue(),beforeBatch.replace("Open decisions","Keep the QA estimate.\nOpen decisions"));
     assert.equal(await tasks.inputValue(),"☐ Build a gallery\n☐ Mobile QA");
     console.log("Passed multi-item undo with an intervening manual task and duplicate protection.");
