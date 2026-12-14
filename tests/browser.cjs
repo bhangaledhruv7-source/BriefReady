@@ -775,6 +775,28 @@ async function check() {
     assert.equal(await page.locator("#source mark").evaluate(mark => mark.previousSibling.textContent.length), 35);
     console.log("Passed repeated source correction and edited-line protection.");
     await page.reload();
+    await requestInput.fill("Visitors should browse the neighbourhood.");
+    await page.locator("#review").click();
+    const launchPrompt = page.locator(".question textarea").first();
+    const customPrompt = "Which neighbourhood features should ship?";
+    await launchPrompt.fill(customPrompt);
+    const browse = page.locator(".finding").filter({hasText:"Visitors should browse"});
+    for (const type of ["deliverable","detail","deliverable"]) {
+      await browse.getByRole("button",{name:"Correct finding"}).click();
+      await page.locator("#correctionType").selectOption(type);
+      await page.getByRole("button",{name:"Save finding"}).click();
+      if (type === "detail") {
+        assert.equal(await tasks.inputValue(),"");
+        assert.match(await draft.inputValue(),/Missing · Launch scope/);
+        assert.equal(await launchPrompt.inputValue(),customPrompt);
+      } else {
+        assert.doesNotMatch(await draft.inputValue(),/Missing · Launch scope/);
+        assert.notEqual(await launchPrompt.inputValue(),customPrompt);
+        assert.match(await tasks.inputValue(),/browse the neighbourhood/);
+      }
+    }
+    console.log("Passed reopening the edited scope question after withdrawing a correction.");
+    await page.reload();
     await requestInput.fill("Maybe include a gallery. Launch soon. Maybe include a gallery.");
     await page.locator("#review").click();
     const openGallery = "Unclear · Launch scope — To be confirmed (“Maybe include a gallery.”)";
