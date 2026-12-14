@@ -630,6 +630,10 @@ async function check() {
     await page.keyboard.press("Enter");
     assert.equal(await page.locator("#sourceCorrection").isVisible(),true);
     assert.equal(await page.locator("#correctionQuote").textContent(),"view the tour");
+    assert.equal(await page.locator("#source mark").textContent(),"view the tour");
+    await page.locator("#cancelCorrection").click();
+    assert.equal(await page.locator("#source mark").count(),0);
+    assert.equal(await page.locator("#source").textContent(),await requestInput.inputValue());
     console.log("Passed stale selection prevention and reverse keyboard selection.");
     await page.reload();
     await page.setViewportSize({width:375, height:812});
@@ -816,6 +820,7 @@ async function check() {
     await page.locator("#round3Sample").click();
     await page.locator("#guideNext").click();
     assert.equal(await page.locator("#correctionQuote").textContent(), "browse the stall map");
+    assert.equal(await page.locator("#source mark").textContent(),"browse the stall map");
     assert.equal(await tasks.inputValue(), "");
     await page.getByRole("button",{name:"Save finding"}).click();
     assert.equal(await tasks.inputValue(), "☐ browse the stall map");

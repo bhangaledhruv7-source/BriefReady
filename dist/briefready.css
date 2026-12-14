@@ -86,7 +86,7 @@ textarea::placeholder { color: var(--muted); }
 #taskCount:not(:empty) { border-top:1px solid var(--rule); padding-top:14px; }
 #miniTasks { list-style:none; padding:0; margin:6px 0 12px; }
 #miniTasks li:not(.note)::before { content:""; display:inline-block; height:.7em; width:.7em; margin-right:9px; border:1.5px solid var(--leaf); }
-#jumpEvidence { display:block; width:fit-content; }
+#jumpConditions, #jumpBrief, #jumpEvidence { display:block; width:fit-content; margin-inline-start:0; }
 #evidencePanel { border-top: 3px solid var(--leaf); padding: 18px clamp(12px,2vw,26px); margin-bottom:24px; background:var(--moss); }
 #evidencePanel .section-head { margin-bottom:4px; }
 #evidenceTitle { font:1.55rem/1.2 var(--display); }

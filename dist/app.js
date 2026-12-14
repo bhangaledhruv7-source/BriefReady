@@ -26,12 +26,16 @@ function notify(message) {
 function confirmedLine(finding) {
   return finding.label + " — " + finding.quote.replace(/\s*\r?\n\s*/g, " ");
 }
-function showSource(finding, origin) {
+function markSource(finding) {
   pointerSelection = undefined;
   const source = el("source");
   const mark = element("mark", snapshot.slice(finding.start, finding.end));
   mark.tabIndex = -1;
   source.replaceChildren(snapshot.slice(0, finding.start), mark, snapshot.slice(finding.end));
+  return mark;
+}
+function showSource(finding, origin) {
+  const mark = markSource(finding);
   const back = el("returnFinding");
   back.hidden = false;
   back.textContent = origin ? "Return to task" : "Return to finding";
@@ -128,6 +132,8 @@ function captureSelection() {
 }
 function openCorrection(span, finding) {
   correction = {span, finding};
+  markSource(span);
+  el("returnFinding").hidden = true;
   el("correctionQuote").textContent = snapshot.slice(span.start, span.end);
   el("correctionType").value = !finding || finding.items.length ? "deliverable" : (finding.status === "Confirmed" ? "detail" : "unclear");
   el("sourceCorrection").hidden = false;
@@ -921,6 +927,8 @@ function correctSpan(selection) {
 el("cancelCorrection").onclick = () => {
   pointerSelection = undefined;
   window.getSelection().removeAllRanges();
+  el("source").textContent = snapshot;
+  el("returnFinding").hidden = true;
   el("sourceCorrection").hidden = true;
   if (snapshot === judgeSample) syncGuideAction();
   el("correctSelection").focus();
