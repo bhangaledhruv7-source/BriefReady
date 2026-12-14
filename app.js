@@ -1394,6 +1394,7 @@ el("tryChange").onclick = () => {
   el("newMessage").focus();
 };
 for (const [title, text] of [
+  ["Venue directory", "Build a directory. Visitors can explore the venue. If funding clears, add a booking form. Otherwise use a contact link. Launch on 9 August."],
   ["Conflicting dates", "Build a portfolio. Launch on 8 March. Launch on 11 March."],
   ["Expanding scope", "Build a gallery. Add online payments. Launch on 12 June."],
   ["Funding pending", "If funding clears, build a booking page, otherwise add a contact form."],
